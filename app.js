@@ -35,7 +35,6 @@ function setHealthStatus(target, state, text) {
 
 async function updateModel() {
     const smiles = currentCanonical;
-    document.getElementById('right-panel').classList.toggle('show-model', auto3D.checked && !!smiles);
     if (!auto3D.checked || !smiles) {
         viewer?.showModel(null);
         return;

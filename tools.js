@@ -59,37 +59,26 @@ function displayBatch(body, rows, loadButton) {
 }
 
 export function setupTools(root, { highlight, load }) {
-    root.lang = 'zh-CN';
-    root.setAttribute('aria-labelledby', 'tools-title');
+    const menu = document.getElementById('tool-menu');
     root.innerHTML = `
-        <div class="tool-heading">
-            <h2 id="tools-title">分子工具</h2>
-            <strong id="formula"></strong><code id="tools-smiles"></code>
+        <div class="tool-row">
+            <strong id="tools-title"></strong>
+            <button type="button" id="close-tools">关闭</button>
         </div>
-        <div role="tablist" aria-labelledby="tools-title">
-            <button role="tab" id="properties-tab" aria-controls="properties">性质</button>
-            <button role="tab" id="substructure-tab" aria-controls="substructure">子结构</button>
-            <button role="tab" id="similarity-tab" aria-controls="similarity">相似度</button>
-            <button role="tab" id="convert-tab" aria-controls="convert">转换</button>
-            <button role="tab" id="batch-tab" aria-controls="batch">批量</button>
-        </div>
-        <div role="tabpanel" id="properties" aria-labelledby="properties-tab" tabindex="0">
-            <p id="tools-empty">请先加载分子，或直接使用格式转换和批量分析。</p>
-            <div id="molecule-properties" hidden>
-                <div id="stereo-atoms"></div>
-                <div id="stereo-bonds"></div>
-                <small>原子和键的索引均从 0 开始。</small>
-                <div class="tool-table" tabindex="0" role="region" aria-label="分子描述符">
-                    <table>
-                        <thead><tr><th>RDKit 描述符</th><th>数值</th></tr></thead>
-                        <tbody id="descriptors"></tbody>
-                    </table>
-                </div>
+        <div id="properties" hidden>
+            <div>分子式：<span id="formula"></span></div>
+            <div id="stereo-atoms"></div>
+            <div id="stereo-bonds"></div>
+            <div class="tool-table" tabindex="0" role="region" aria-label="分子描述符">
+                <table>
+                    <thead><tr><th>RDKit 描述符</th><th>数值</th></tr></thead>
+                    <tbody id="descriptors"></tbody>
+                </table>
             </div>
         </div>
-        <form role="tabpanel" id="substructure" aria-labelledby="substructure-tab">
+        <form id="substructure" hidden>
             <div class="tool-row">
-                <strong>官能团</strong><small>点击查看匹配并高亮</small>
+                <span>官能团</span>
                 <button type="button" id="clear-highlight">清除高亮</button>
             </div>
             <div id="groups"></div>
@@ -101,7 +90,7 @@ export function setupTools(root, { highlight, load }) {
             <div role="status"></div>
             <ol id="matches" class="tool-results"></ol>
         </form>
-        <form role="tabpanel" id="similarity" aria-labelledby="similarity-tab">
+        <form id="similarity" hidden>
             <label for="compare-input">与当前分子比较（SMILES）</label>
             <div class="tool-row">
                 <input id="compare-input" placeholder="例如 CC(=O)O" required>
@@ -109,7 +98,7 @@ export function setupTools(root, { highlight, load }) {
             </div>
             <div role="status"></div>
         </form>
-        <form role="tabpanel" id="convert" aria-labelledby="convert-tab">
+        <form id="convert" hidden>
             <div class="tool-row">
                 <label for="convert-input">SMILES 或 MolBlock</label>
                 <button type="button" id="use-current">使用当前分子</button>
@@ -128,8 +117,8 @@ export function setupTools(root, { highlight, load }) {
             <div role="status"></div>
             <div class="tool-results" id="convert-result"></div>
         </form>
-        <form role="tabpanel" id="batch" aria-labelledby="batch-tab">
-            <label for="batch-input">批量分析 · 每行一个 SMILES</label>
+        <form id="batch" hidden>
+            <label for="batch-input">每行一个 SMILES</label>
             <textarea id="batch-input" rows="3" placeholder="CCO&#10;c1ccccc1" required></textarea>
             <button type="submit">批量分析</button>
             <div role="status"></div>
@@ -142,7 +131,6 @@ export function setupTools(root, { highlight, load }) {
         </form>`;
 
     const get = id => root.querySelector('#' + id);
-    const tabs = root.querySelectorAll('[role="tab"]');
     const search = get('substructure');
     const compare = get('similarity');
     const convert = get('convert');
@@ -160,31 +148,23 @@ export function setupTools(root, { highlight, load }) {
         field.autocomplete = 'off';
     }
 
-    function selectTab(selected) {
-        for (const tab of tabs) {
-            const active = tab === selected;
-            tab.setAttribute('aria-selected', active);
-            tab.tabIndex = active ? 0 : -1;
-            get(tab.getAttribute('aria-controls')).hidden = !active;
+    function enableMoleculeTools(enabled) {
+        for (const option of menu.options) {
+            if (['properties', 'substructure', 'similarity'].includes(option.value)) option.disabled = !enabled;
         }
+        get('use-current').disabled = !enabled;
     }
 
-    for (const tab of tabs) {
-        tab.onclick = () => selectTab(tab);
-        tab.onkeydown = event => {
-            const enabled = [...tabs].filter(item => !item.disabled);
-            const index = enabled.indexOf(tab);
-            let next;
-            if (event.key === 'ArrowRight') next = enabled[(index + 1) % enabled.length];
-            else if (event.key === 'ArrowLeft') next = enabled[(index + enabled.length - 1) % enabled.length];
-            else if (event.key === 'Home') next = enabled[0];
-            else if (event.key === 'End') next = enabled[enabled.length - 1];
-            else return;
-            event.preventDefault();
-            selectTab(next);
-            next.focus();
-        };
-    }
+    menu.onchange = () => {
+        if (!menu.value) return;
+        get('tools-title').textContent = menu.selectedOptions[0].text;
+        for (const option of menu.options) {
+            if (option.value) get(option.value).hidden = option.value !== menu.value;
+        }
+        menu.value = '';
+        root.showModal();
+    };
+    get('close-tools').onclick = () => root.close();
 
     const pending = new Map();
     function clear(form) {
@@ -262,10 +242,10 @@ export function setupTools(root, { highlight, load }) {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = '加载';
-        button.onclick = () => run(button.form, async () => {
-            await load(text);
-            return '已加载分子';
-        });
+        button.onclick = () => {
+            root.close();
+            load(text);
+        };
         return button;
     }
 
@@ -312,11 +292,8 @@ export function setupTools(root, { highlight, load }) {
         clear(search);
         clear(compare);
         smarts.value = '';
-        get('tools-empty').hidden = true;
-        get('molecule-properties').hidden = false;
-        get('substructure-tab').disabled = get('similarity-tab').disabled = get('use-current').disabled = false;
+        enableMoleculeTools(true);
         get('formula').textContent = result.formula;
-        get('tools-smiles').textContent = result.smiles;
         const { atoms, bonds } = result.stereo;
         get('stereo-atoms').textContent = '手性中心：' + (atoms.map(a => `${a.atom} (${a.label})`).join('、') || '无');
         get('stereo-bonds').textContent = '双键构型：' + (bonds.map(b => `${b.atoms.join('–')} (${b.label})`).join('、') || '无');
@@ -344,13 +321,11 @@ export function setupTools(root, { highlight, load }) {
             form.reset();
             clear(form);
         }
-        for (const id of ['formula', 'tools-smiles', 'stereo-atoms', 'stereo-bonds', 'descriptors', 'groups']) {
+        for (const id of ['formula', 'stereo-atoms', 'stereo-bonds', 'descriptors', 'groups']) {
             get(id).replaceChildren();
         }
-        get('tools-empty').hidden = false;
-        get('molecule-properties').hidden = true;
-        get('substructure-tab').disabled = get('similarity-tab').disabled = get('use-current').disabled = true;
-        selectTab(tabs[0]);
+        enableMoleculeTools(false);
+        root.close();
     }
 
     reset();

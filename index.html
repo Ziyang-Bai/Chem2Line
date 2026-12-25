@@ -13,7 +13,8 @@
         #main { display: flex; flex-direction: row; flex-grow: 1; }
         #left-panel { width: 50%; display: flex; flex-direction: column; align-items: center; border-right: 1px solid #ddd; overflow-y: auto; }
         #right-panel { width: 50%; display: flex; flex-direction: column; align-items: center; padding: 10px; }
-        #right-panel:not(.show-model) > :is(#viewer, #joystick-row) { display: none; }
+        #viewer { background: black; aspect-ratio: 1; height: auto; }
+        #tool-menu { width: 76px; margin-left: 8px; padding: 5px; font-size: 14px; }
         #drawing svg { max-width: 100%; height: auto; }
         #descrs, #can_smiles { overflow-wrap: anywhere; }
         #model-status { margin-top: 8px; color: #555; font-size: 14px; }
@@ -119,6 +120,14 @@
                                 <button id="copy-svg" style="margin-left:8px;">复制 SVG 源</button>
                                 <button id="open-svg" style="margin-left:8px;">在新标签打开 SVG</button>
                                 <button id="get-name-btn" style="margin-left:8px;">获取标准命名（IUPAC）</button>
+                                <select id="tool-menu" aria-label="分子工具">
+                                    <option value="">工具</option>
+                                    <option value="properties" disabled>分子性质</option>
+                                    <option value="substructure" disabled>子结构搜索</option>
+                                    <option value="similarity" disabled>相似度</option>
+                                    <option value="convert">格式转换</option>
+                                    <option value="batch">批量分析</option>
+                                </select>
                             </div>
                             <div id="standard_name" style="margin-top:8px; color:#222;"></div>
                             <div id="isomers" style="margin-top:8px; color:#222;"></div>
@@ -177,7 +186,7 @@
             </div>
         </div>
         <div id="right-panel">
-            <canvas id="viewer"></canvas>
+            <canvas id="viewer" width="400" height="400"></canvas>
             <div id="model-status" role="status"></div>
             <div id="joystick-row">
                 <div id="joystick-container">
@@ -188,9 +197,9 @@
                     <div id="camera-joystick"></div>
                 </div>
             </div>
-            <section id="tools" aria-label="分子工具"></section>
         </div>
     </div>
+    <dialog id="tools" aria-labelledby="tools-title"></dialog>
     <pre id="log-panel" hidden></pre>
     <script src="assets/chem2line.js"></script>
     <script type="module" src="app.js"></script>
