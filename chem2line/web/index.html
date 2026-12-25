@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chem2Line WebEz Edition</title>
+    <link rel="stylesheet" href="tools.css">
+</head>
+<body>
+    <header>
+        <h2>Chem2Line WebEz Edition</h2>
+        <form id="molecule-input">
+            <label for="smiles_input">输入：</label>
+            <input id="smiles_input" type="text" value="CCO" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+            <button id="load" type="submit">加载</button>
+            <button id="reset" type="button">重置</button>
+        </form>
+        <div class="row">
+            <label><input type="checkbox" id="forceSMILES">强制 SMILES</label>
+            <label><input type="checkbox" id="pubchemOnline">联网访问 PubChem</label>
+            <label><input type="checkbox" id="auto-3d" checked>自动生成 3D</label>
+            <button id="get-name-btn">获取标准命名</button>
+        </div>
+        <div id="standard_name" role="status"></div>
+        <div id="isomers"></div>
+    </header>
+
+    <main>
+        <section id="left-panel">
+            <h3>键线式</h3>
+            <div id="drawing"></div>
+            <div id="can_smiles"></div>
+            <div id="descrs"></div>
+            <div id="tools">
+                <div id="molecule-tools" hidden>
+                    <details id="properties">
+                        <summary>分子性质</summary>
+                        <div id="descriptors"></div>
+                    </details>
+                    <details>
+                        <summary>子结构搜索</summary>
+                        <form id="substructure">
+                            <div class="row">
+                                官能团
+                                <button type="button" id="clear-highlight">清除高亮</button>
+                            </div>
+                            <div id="groups"></div>
+                            <label for="smarts">SMARTS 子结构查询</label>
+                            <div class="row">
+                                <input id="smarts" placeholder="例如 [CX3]=[OX1]" required>
+                                <button type="submit">查询并高亮</button>
+                            </div>
+                            <div role="status"></div>
+                            <ol id="matches" class="tool-results"></ol>
+                        </form>
+                    </details>
+                    <details>
+                        <summary>相似度</summary>
+                        <form id="similarity">
+                            <label for="compare-input">名称、分子式或 SMILES</label>
+                            <div class="row">
+                                <input id="compare-input" placeholder="例如 ethanol" required>
+                                <button type="submit">计算相似度</button>
+                            </div>
+                            <div id="compare-choices" class="tool-results"></div>
+                            <div role="status"></div>
+                        </form>
+                    </details>
+                </div>
+                <details>
+                    <summary>格式转换</summary>
+                    <form id="convert">
+                        <div class="row">
+                            <label for="convert-input">SMILES 或 MolBlock</label>
+                            <button type="button" id="use-current">使用当前分子</button>
+                        </div>
+                        <textarea id="convert-input" rows="3" wrap="off" placeholder="粘贴 MolBlock 时请保留空白标题行" required></textarea>
+                        <div class="row">
+                            <label for="convert-format">输出格式</label>
+                            <select id="convert-format">
+                                <option value="smiles">SMILES</option>
+                                <option value="molblock">MolBlock</option>
+                                <option value="inchi">InChI</option>
+                                <option value="inchikey">InChIKey</option>
+                            </select>
+                            <button type="submit">转换</button>
+                        </div>
+                        <div role="status"></div>
+                        <div class="tool-results" id="convert-result"></div>
+                    </form>
+                </details>
+                <details>
+                    <summary>批量分析</summary>
+                    <form id="batch">
+                        <label for="batch-input">每行一个名称、分子式或 SMILES</label>
+                        <textarea id="batch-input" rows="3" placeholder="ethanol&#10;C2H6O&#10;c1ccccc1" required></textarea>
+                        <button type="submit">批量分析</button>
+                        <div role="status"></div>
+                        <div class="tool-table" tabindex="0" role="region" aria-label="批量分析结果" hidden>
+                            <table>
+                                <thead><tr><th>结构式</th><th>分子信息</th><th>性质</th></tr></thead>
+                                <tbody class="tool-results" id="batch-rows"></tbody>
+                            </table>
+                        </div>
+                    </form>
+                </details>
+            </div>
+            <p class="row">
+                <button id="copy-png">复制 PNG 图片</button>
+                <button id="copy-svg">复制 SVG 源</button>
+                <button id="open-svg">在新标签打开 SVG</button>
+            </p>
+            <div class="row">
+                <label><input type="checkbox" id="addAtomIndices">显示原子索引</label>
+                <label><input type="checkbox" id="addBondIndices">显示键索引</label>
+                <label><input type="checkbox" id="addStereoAnnotation">显示立体注释</label>
+                <label><input type="checkbox" id="explicitMethyl">显示显式氢</label>
+            </div>
+            <p class="row">
+                <label>戳记 <input type="text" id="legend" size="12"></label>
+                <label>图例字体大小 <input type="text" id="legendFontSize" size="4"></label>
+                <label>键线宽度 <input type="number" id="bondLineWidth"></label>
+            </p>
+            <label>画布尺寸 <input id="canvasSizeInput" type="number" required min="100" max="1600"> 像素</label>
+            <button id="apply-size">应用</button>
+        </section>
+
+        <section id="right-panel">
+            <h3>3D 模型</h3>
+            <canvas id="viewer" width="400" height="400" hidden></canvas>
+            <div id="model-status" role="status"></div>
+            <div id="joystick-row" hidden>
+                <button id="joystick-container" type="button" aria-label="旋转" title="旋转"><span id="joystick"></span></button>
+                <input id="zoom-slider" type="range" min="1" max="50" step="any" value="20" aria-label="缩放">
+                <button id="camera-joystick-container" type="button" aria-label="平移" title="平移"><span id="camera-joystick"></span></button>
+            </div>
+            <p>
+                <label for="modelType">显示模型：</label>
+                <select id="modelType">
+                    <option value="ball_and_stick">球棍模型</option>
+                    <option value="space_filling">比例模型</option>
+                </select>
+            </p>
+            <div class="row">
+                <label><input type="checkbox" id="showBondAngles">显示键角弧度</label>
+                <label><input type="checkbox" id="showSurface">显示几何构型（多面体）</label>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p><span id="rdkit-health-text">RDKit 按需加载</span> / <span id="webgl-health-text">WebGL 按需加载</span></p>
+        <a href="https://github.com/Ziyang-Bai/Chem2Line/releases" target="_blank">桌面版</a>
+        <a href="https://github.com/Ziyang-Bai/Chem2Line" target="_blank">软件仓库</a>
+        <a href="https://ziyangbai.com" target="_blank">Ziyang-Bai</a>
+    </footer>
+    <pre id="log-panel" hidden></pre>
+    <script src="assets/chem2line.js"></script>
+    <script type="module" src="app.js"></script>
+</body>
+</html>

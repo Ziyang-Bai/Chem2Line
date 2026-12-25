@@ -1,0 +1,26 @@
+{
+  "name": "chem2line",
+  "version": "1.0.0",
+  "description": "Render SMILES to SVG, analyze molecules and generate 3D conformers locally",
+  "license": "GPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ziyang-Bai/Chem2Line.git",
+    "directory": "chem2line/web"
+  },
+  "main": "./assets/index.mjs",
+  "types": "./assets/index.d.mts",
+  "unpkg": "./assets/chem2line.js",
+  "jsdelivr": "./assets/chem2line.js",
+  "exports": {
+    ".": {
+      "types": "./assets/index.d.mts",
+      "import": "./assets/index.mjs"
+    },
+    "./assets/*": "./assets/*"
+  },
+  "files": [
+    "assets/",
+    "!assets/three.min.js"
+  ]
+}

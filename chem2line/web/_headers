@@ -1,0 +1,5 @@
+/assets/*.mjs
+  Content-Type: text/javascript; charset=utf-8
+
+/assets/RDKit_minimal.wasm
+  Content-Type: application/wasm
