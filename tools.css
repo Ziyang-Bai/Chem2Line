@@ -1,30 +1,46 @@
-#tools {
-    width: min(480px, 94vw);
-    max-height: 90vh;
-    border: 1px solid #999;
-    padding: 12px;
-    font-size: 14px;
-    overflow-wrap: anywhere;
+body { max-width: 60rem; margin-inline: auto; padding-inline: 8px; overflow-wrap: anywhere; }
+main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; }
+section, #smiles_input, #tools input { min-width: 0; }
+#molecule-input, .row, #groups, #isomers {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
 }
-#tools::backdrop { background: rgba(0, 0, 0, 0.12); }
-#tools .tool-row, #groups { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
-#tools > .tool-row { margin: 0 0 12px; padding-bottom: 6px; border-bottom: 1px solid #ddd; }
-#close-tools, #clear-highlight, #use-current { margin-left: auto; }
-#tools input, #tools select { flex: 1; min-width: 8em; padding: 4px; }
-#tools textarea { width: 100%; display: block; margin: 6px 0; resize: vertical; }
-#tools [role="status"]:not(:empty) { margin-top: 8px; }
-#tools .tool-error { color: #a11; }
-#matches { max-height: 10em; overflow: auto; margin: 0; }
-#tools .tool-table { max-height: 50vh; overflow: auto; margin-top: 8px; }
-#tools table { width: 100%; border-collapse: collapse; font-size: 13px; }
-#tools th, #tools td { padding: 5px; border: 1px solid #ccc; text-align: left; }
-#tools thead { background: #eee; }
-#tools tbody th { font-weight: normal; }
-#tools code { color: #666; }
-#properties td { text-align: right; white-space: nowrap; }
-#batch td:first-child { width: 100px; text-align: center; }
-#batch img { display: block; margin: auto; }
+#smiles_input, #tools input { flex: 1 1 12rem; }
+#bondLineWidth { width: 5em; }
+#drawing svg, #viewer:not([hidden]) { display: block; margin-inline: auto; max-width: 100%; height: auto; }
+#viewer, #joystick-row button { touch-action: none; }
+#joystick-row:not([hidden]) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    margin-top: 10px;
+}
+#joystick-row button {
+    display: grid;
+    place-items: center;
+    flex: 0 0 clamp(70px, 20vw, 100px);
+    aspect-ratio: 1;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.1);
+}
+#joystick-row span {
+    width: 40%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.5);
+}
+#zoom-slider { width: 150px; min-width: 0; }
+#isomers > div { width: 9rem; }
+#log-panel { max-height: 10rem; overflow: auto; }
+
+#tools textarea { display: block; box-sizing: border-box; width: 100%; margin-block: 0.5rem; }
+.tool-table, #matches { max-height: min(24rem, 50dvh); overflow: auto; }
+#tools select { max-width: 100%; }
+#batch table { width: 100%; table-layout: fixed; text-align: left; }
+#batch img { max-width: 100%; height: auto; }
 #batch td:last-child { white-space: pre-line; }
-@media (min-width: 769px) {
-    #tools:has(#substructure:not([hidden])) { width: min(46vw, 480px); margin-right: 2vw; }
-}

@@ -11,126 +11,44 @@ const descriptorNames = {
     NumAtomStereoCenters: '原子立体中心数', NumUnspecifiedAtomStereoCenters: '未指定构型的中心数'
 };
 
-function displayDescriptors(body, descriptors) {
-    body.replaceChildren();
-    for (const [key, value] of Object.entries(descriptors)) {
-        const row = body.insertRow();
-        const label = document.createElement('th');
-        label.scope = 'row';
-        label.textContent = descriptorNames[key] || key;
-        if (descriptorNames[key]) {
-            const code = document.createElement('code');
-            code.textContent = key;
-            label.append(' ', code);
-        }
-        row.append(label);
-        row.insertCell().textContent = value;
-    }
+function structureChoice(term, matches, choose) {
+    const select = document.createElement('select');
+    select.setAttribute('aria-label', term + ' 的匹配结构');
+    select.add(new Option('请选择结构', ''));
+    for (const { id, smiles } of matches) select.add(new Option(`${id}：${smiles}`, smiles));
+    select.options[0].disabled = true;
+    select.oninput = event => event.stopPropagation();
+    select.onchange = () => choose(select.value);
+    return select;
 }
 
-function displayBatch(body, rows, loadButton) {
-    body.replaceChildren();
-    let errors = 0;
-    for (const item of rows) {
-        const row = body.insertRow();
-        const preview = row.insertCell();
-        const molecule = row.insertCell();
-        molecule.textContent = item.input;
-        if (item.error) {
-            errors++;
-            preview.textContent = '无效';
-            const error = row.insertCell();
-            error.className = 'tool-error';
-            error.textContent = item.error;
-            continue;
-        }
-        const image = new Image(88, 60);
-        image.alt = item.smiles + ' 的结构式';
-        image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(item.svg);
-        preview.append(image, loadButton(item.input));
-        const formula = document.createElement('strong');
-        formula.textContent = item.formula;
-        molecule.prepend(formula, document.createElement('br'));
-        if (item.smiles !== item.input) molecule.append(document.createElement('br'), '规范：' + item.smiles);
-        const d = item.descriptors;
-        row.insertCell().textContent = `AMW ${d.amw}\nLogP ${d.CrippenClogP}\nTPSA ${d.tpsa}`;
+const previewSize = { width: 176, height: 120 };
+
+function displayBatchRow(row, item, loadButton) {
+    row.replaceChildren();
+    const preview = row.insertCell();
+    const molecule = row.insertCell();
+    molecule.textContent = item.input;
+    if (item.error) {
+        preview.textContent = '无效';
+        row.insertCell().textContent = item.error;
+        return;
     }
-    return `共 ${rows.length} 条，成功 ${rows.length - errors} 条，失败 ${errors} 条`;
+    const image = new Image(88, 60);
+    image.alt = item.smiles + ' 的结构式';
+    image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(item.svg);
+    preview.append(image, loadButton(item.smiles));
+    const formula = document.createElement('strong');
+    formula.textContent = item.formula;
+    molecule.prepend(formula, document.createElement('br'));
+    if (item.smiles !== item.input) molecule.append(document.createElement('br'), '规范：' + item.smiles);
+    const d = item.descriptors;
+    row.insertCell().textContent = `AMW ${d.amw}\nLogP ${d.CrippenClogP}\nTPSA ${d.tpsa}`;
 }
 
-export function setupTools(root, { highlight, load }) {
-    const menu = document.getElementById('tool-menu');
-    root.innerHTML = `
-        <div class="tool-row">
-            <strong id="tools-title"></strong>
-            <button type="button" id="close-tools">关闭</button>
-        </div>
-        <div id="properties" hidden>
-            <div>分子式：<span id="formula"></span></div>
-            <div id="stereo-atoms"></div>
-            <div id="stereo-bonds"></div>
-            <div class="tool-table" tabindex="0" role="region" aria-label="分子描述符">
-                <table>
-                    <thead><tr><th>RDKit 描述符</th><th>数值</th></tr></thead>
-                    <tbody id="descriptors"></tbody>
-                </table>
-            </div>
-        </div>
-        <form id="substructure" hidden>
-            <div class="tool-row">
-                <span>官能团</span>
-                <button type="button" id="clear-highlight">清除高亮</button>
-            </div>
-            <div id="groups"></div>
-            <label for="smarts">SMARTS 子结构查询</label>
-            <div class="tool-row">
-                <input id="smarts" placeholder="例如 [CX3]=[OX1]" required>
-                <button type="submit">查询并高亮</button>
-            </div>
-            <div role="status"></div>
-            <ol id="matches" class="tool-results"></ol>
-        </form>
-        <form id="similarity" hidden>
-            <label for="compare-input">与当前分子比较（SMILES）</label>
-            <div class="tool-row">
-                <input id="compare-input" placeholder="例如 CC(=O)O" required>
-                <button type="submit">计算相似度</button>
-            </div>
-            <div role="status"></div>
-        </form>
-        <form id="convert" hidden>
-            <div class="tool-row">
-                <label for="convert-input">SMILES 或 MolBlock</label>
-                <button type="button" id="use-current">使用当前分子</button>
-            </div>
-            <textarea id="convert-input" rows="3" wrap="off" placeholder="粘贴 MolBlock 时请保留空白标题行" required></textarea>
-            <div class="tool-row">
-                <label for="convert-format">输出格式</label>
-                <select id="convert-format">
-                    <option value="smiles">SMILES</option>
-                    <option value="molblock">MolBlock</option>
-                    <option value="inchi">InChI</option>
-                    <option value="inchikey">InChIKey</option>
-                </select>
-                <button type="submit">转换</button>
-            </div>
-            <div role="status"></div>
-            <div class="tool-results" id="convert-result"></div>
-        </form>
-        <form id="batch" hidden>
-            <label for="batch-input">每行一个 SMILES</label>
-            <textarea id="batch-input" rows="3" placeholder="CCO&#10;c1ccccc1" required></textarea>
-            <button type="submit">批量分析</button>
-            <div role="status"></div>
-            <div class="tool-table" tabindex="0" role="region" aria-label="批量分析结果" hidden>
-                <table>
-                    <thead><tr><th>结构式</th><th>分子式 / SMILES</th><th>性质</th></tr></thead>
-                    <tbody class="tool-results" id="batch-rows"></tbody>
-                </table>
-            </div>
-        </form>`;
-
+export function setupTools(root, { highlight, load, resolveInput }) {
     const get = id => root.querySelector('#' + id);
+    const descriptors = get('descriptors');
     const search = get('substructure');
     const compare = get('similarity');
     const convert = get('convert');
@@ -149,25 +67,13 @@ export function setupTools(root, { highlight, load }) {
     }
 
     function enableMoleculeTools(enabled) {
-        for (const option of menu.options) {
-            if (['properties', 'substructure', 'similarity'].includes(option.value)) option.disabled = !enabled;
-        }
+        get('molecule-tools').hidden = !enabled;
         get('use-current').disabled = !enabled;
     }
 
-    menu.onchange = () => {
-        if (!menu.value) return;
-        get('tools-title').textContent = menu.selectedOptions[0].text;
-        for (const option of menu.options) {
-            if (option.value) get(option.value).hidden = option.value !== menu.value;
-        }
-        menu.value = '';
-        root.showModal();
-    };
-    get('close-tools').onclick = () => root.close();
-
     const pending = new Map();
     function clear(form) {
+        pending.get(form)?.abort();
         pending.delete(form);
         form.querySelector('[role="status"]').textContent = '';
         form.querySelector('.tool-results')?.replaceChildren();
@@ -176,18 +82,15 @@ export function setupTools(root, { highlight, load }) {
 
     async function run(form, action) {
         const status = form.querySelector('[role="status"]');
-        status.classList.remove('tool-error');
         status.textContent = '处理中…';
-        pending.set(form, action);
-        const current = () => pending.get(form) === action;
+        const controller = new AbortController();
+        pending.set(form, controller);
+        const current = () => pending.get(form) === controller;
         try {
-            const message = await action(current);
+            const message = await action(current, controller.signal);
             if (current()) status.textContent = message;
         } catch (error) {
-            if (current()) {
-                status.classList.add('tool-error');
-                status.textContent = error.message || String(error);
-            }
+            if (current()) status.textContent = error.message || String(error);
         } finally {
             if (current()) pending.delete(form);
         }
@@ -201,7 +104,7 @@ export function setupTools(root, { highlight, load }) {
         form.onsubmit = event => {
             event.preventDefault();
             clear(form);
-            run(form, current => submit(current));
+            run(form, submit);
         };
     }
 
@@ -233,19 +136,33 @@ export function setupTools(root, { highlight, load }) {
 
     get('clear-highlight').onclick = clearHighlight;
 
-    bind(compare, async () => {
-        const score = await Chem2Line.similarity(input, get('compare-input').value.trim());
+    async function similarity(other) {
+        const score = await Chem2Line.similarity(input, other);
         return 'Tanimoto 相似度：' + score.toFixed(4);
+    }
+
+    bind(compare, async (current, signal) => {
+        const term = get('compare-input').value.trim();
+        if (!term) throw new SyntaxError('请输入待比较的分子');
+        try {
+            return await similarity(term);
+        } catch (error) {
+            if (!(error instanceof SyntaxError) || !current()) throw error;
+        }
+        const matches = await resolveInput(term, signal);
+        if (!current()) return;
+        if (matches.length === 1) return similarity(matches[0].smiles);
+        get('compare-choices').append(structureChoice(term, matches, smiles => {
+            run(compare, () => similarity(smiles));
+        }));
+        return '找到多个匹配结果';
     });
 
     function loadButton(text) {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = '加载';
-        button.onclick = () => {
-            root.close();
-            load(text);
-        };
+        button.onclick = () => load(text);
         return button;
     }
 
@@ -272,14 +189,74 @@ export function setupTools(root, { highlight, load }) {
         return '转换结果';
     });
 
-    bind(batch, async current => {
-        const lines = get('batch-input').value.split('\n').map(line => line.trim()).filter(Boolean);
-        if (!lines.length) throw new SyntaxError('请至少输入一个 SMILES');
-        const rows = await Chem2Line.batch(lines, { width: 176, height: 120 });
-        if (!current()) return;
-        const message = displayBatch(get('batch-rows'), rows, loadButton);
+    function displayBatch(rows) {
+        const body = get('batch-rows');
+        body.replaceChildren();
+        let errors = 0, waiting = 0;
+        const summary = () => `共 ${rows.length} 条，成功 ${rows.length - errors - waiting} 条，失败 ${errors} 条` +
+            (waiting ? `，待选择 ${waiting} 条` : '');
+        for (const item of rows) {
+            const row = body.insertRow();
+            if (!item.matches) {
+                if (item.error) errors++;
+                displayBatchRow(row, item, loadButton);
+                continue;
+            }
+            waiting++;
+            row.insertCell().textContent = item.input;
+            const cell = row.insertCell();
+            cell.colSpan = 2;
+            const choice = structureChoice(item.input, item.matches, async smiles => {
+                choice.disabled = true;
+                try {
+                    const [result] = await Chem2Line.batch([smiles], previewSize);
+                    if (!row.isConnected) return;
+                    result.input = item.input;
+                    displayBatchRow(row, result, loadButton);
+                    if (result.error) errors++;
+                    waiting--;
+                    batch.querySelector('[role="status"]').textContent = summary();
+                } catch (error) {
+                    if (!row.isConnected) return;
+                    choice.disabled = false;
+                    batch.querySelector('[role="status"]').textContent = error.message;
+                }
+            });
+            cell.append(choice);
+        }
         batchTable.hidden = false;
-        return message;
+        return summary();
+    }
+
+    bind(batch, async (current, signal) => {
+        const lines = get('batch-input').value.split('\n').map(line => line.trim()).filter(Boolean);
+        if (!lines.length) throw new SyntaxError('请至少输入一个分子');
+        const rows = await Chem2Line.batch(lines, previewSize);
+        const lookups = new Map();
+        const resolved = [];
+        for (const [index, row] of rows.entries()) {
+            if (!current()) return;
+            if (!row.error || row.input.includes('M  END')) continue;
+            if (!lookups.has(row.input)) lookups.set(row.input, resolveInput(row.input, signal));
+            try {
+                const matches = await lookups.get(row.input);
+                if (matches.length === 1) resolved.push({ index, smiles: matches[0].smiles });
+                else row.matches = matches;
+            } catch (error) {
+                if (signal.aborted) return;
+                row.error = error.message;
+            }
+        }
+        if (!current()) return;
+        if (resolved.length) {
+            const results = await Chem2Line.batch(resolved.map(item => item.smiles), previewSize);
+            results.forEach((result, i) => {
+                const { index } = resolved[i];
+                result.input = lines[index];
+                rows[index] = result;
+            });
+        }
+        if (current()) return displayBatch(rows);
     });
 
     function show(text, result) {
@@ -287,17 +264,21 @@ export function setupTools(root, { highlight, load }) {
         groups = result.groups;
         highlighted = false;
         // 从批量结果加载分子时保留列表，方便继续选择。
-        for (const form of pending.keys()) form.querySelector('[role="status"]').textContent = '';
-        pending.clear();
+        for (const form of pending.keys()) clear(form);
         clear(search);
         clear(compare);
         smarts.value = '';
         enableMoleculeTools(true);
-        get('formula').textContent = result.formula;
         const { atoms, bonds } = result.stereo;
-        get('stereo-atoms').textContent = '手性中心：' + (atoms.map(a => `${a.atom} (${a.label})`).join('、') || '无');
-        get('stereo-bonds').textContent = '双键构型：' + (bonds.map(b => `${b.atoms.join('–')} (${b.label})`).join('、') || '无');
-        displayDescriptors(get('descriptors'), result.descriptors);
+        const lines = [
+            '分子式：' + result.formula,
+            '手性中心：' + (atoms.map(a => `${a.atom} (${a.label})`).join('、') || '无'),
+            '双键构型：' + (bonds.map(b => `${b.atoms.join('–')} (${b.label})`).join('、') || '无')
+        ];
+        for (const [key, value] of Object.entries(result.descriptors)) {
+            lines.push(`${descriptorNames[key] || key}：${value}`);
+        }
+        descriptors.innerText = lines.join('\n');
         const list = get('groups');
         list.replaceChildren();
         if (!groups.length) list.textContent = '未匹配到常见官能团';
@@ -321,13 +302,18 @@ export function setupTools(root, { highlight, load }) {
             form.reset();
             clear(form);
         }
-        for (const id of ['formula', 'stereo-atoms', 'stereo-bonds', 'descriptors', 'groups']) {
-            get(id).replaceChildren();
-        }
+        for (const tool of root.querySelectorAll('details[open]')) tool.open = false;
+        descriptors.replaceChildren();
+        get('groups').replaceChildren();
         enableMoleculeTools(false);
-        root.close();
+    }
+
+    function cancelLookups() {
+        for (const form of [compare, batch]) {
+            if (pending.has(form)) clear(form);
+        }
     }
 
     reset();
-    return { show, reset };
+    return { show, reset, cancelLookups };
 }

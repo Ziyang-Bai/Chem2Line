@@ -12,12 +12,18 @@ async function request(path, signal, query = {}) {
 
 function structures(data) {
     const rows = data?.PropertyTable?.Properties || [];
-    return rows.map(p => ({ cid: p.CID, smiles: p.SMILES || p.IsomericSMILES || p.ConnectivitySMILES }))
+    return rows.map(p => ({ id: 'CID ' + p.CID, smiles: p.SMILES || p.IsomericSMILES || p.ConnectivitySMILES }))
         .filter(item => item.smiles);
 }
 
 export async function lookup(input, signal) {
     const term = encodeURIComponent(input);
+    // 名称索引中的分子式别名可能只指向一种异构体。
+    if (/^(?:[A-Z][a-z]?\d*)+$/.test(input) && /\d/.test(input)) {
+        const data = await request(`fastformula/${term}/${properties}`, signal, { MaxRecords: 20 });
+        const matches = structures(data);
+        if (matches.length) return matches.slice(0, 12);
+    }
     const matches = structures(await request(`name/${term}/${properties}`, signal));
     if (matches.length) return matches;
 

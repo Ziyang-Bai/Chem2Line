@@ -8,9 +8,9 @@ let currentSmiles = null;
 let renderer = null;
 try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    document.getElementById('webgl-light').className = 'health-light light-green';
     document.getElementById('webgl-health-text').textContent = 'WebGL 正常';
 } catch (e) {
+    document.getElementById('webgl-health-text').textContent = 'WebGL 初始化失败';
     status.textContent = 'WebGL 初始化失败，无法显示 3D 模型';
     console.warn('WebGL 初始化失败', e);
 }
@@ -36,7 +36,7 @@ scene.add(moleculeGroup);
 camera.position.z = 20;
 
 export function resizeViewer(size) {
-    if (renderer) renderer.setSize(size, size);
+    if (renderer) renderer.setSize(size, size, false);
 }
 
 function clearModel() {
@@ -53,6 +53,8 @@ export async function showModel(smiles) {
     last3DData = null;
     clearModel();
     if (!renderer) return;
+    canvas.hidden = !smiles;
+    document.getElementById('joystick-row').hidden = !smiles;
     status.textContent = '';
     if (!smiles) return;
     status.textContent = '正在本地生成 3D 构象…';
@@ -60,8 +62,8 @@ export async function showModel(smiles) {
         const data = await Chem2Line.to3D(smiles);
         if (smiles !== currentSmiles) return;
         last3DData = data;
-        status.textContent = data.atoms.length + ' 个原子，' + data.bonds.length + ' 个键' +
-            (data.optimized ? ' · MMFF94 已优化' : ' · 初始构象');
+        status.textContent = data.atoms.length + ' 个原子，' + data.bonds.length + ' 个键';
+        if (!data.optimized) status.textContent += ' · 初始构象';
         renderMolecule(data);
     } catch (error) {
         if (smiles === currentSmiles) status.textContent = '3D 构象生成失败：' + error.message;
@@ -228,119 +230,59 @@ function createLabel(text, position) {
     return sprite;
 }
 
-const joystickContainer = document.getElementById("joystick-container");
-const joystick = document.getElementById("joystick");
-const cameraJoystickContainer = document.getElementById("camera-joystick-container");
-const cameraJoystick = document.getElementById("camera-joystick");
-const zoomSlider = document.getElementById("zoom-slider");
+const zoomSlider = document.getElementById('zoom-slider');
+zoomSlider.oninput = () => camera.position.z = zoomSlider.valueAsNumber;
 
-// Joystick setup function (from olds template)
-function setupJoystick(container, joystickEl, callback) {
-    let active = false;
-    let start = { x: 0, y: 0 };
-    let touchId = null;
-
-    // Mouse events
-    container.addEventListener("mousedown", (event) => {
-        event.preventDefault(); // 阻止页面滚动
-        active = true;
-        start = { x: event.clientX, y: event.clientY };
-    });
-
-    container.addEventListener("mousemove", (event) => {
-        if (!active) return;
-        event.preventDefault(); // 阻止页面滚动
-        handleMove(event.clientX, event.clientY);
-    });
-
-    container.addEventListener("mouseup", (event) => {
-        event.preventDefault(); // 阻止页面滚动
-        active = false;
-        resetJoystick();
-    });
-
-    container.addEventListener("mouseleave", (event) => {
-        if (active) {
-            event.preventDefault(); // 阻止页面滚动
-            active = false;
-            resetJoystick();
-        }
-    });
-
-    // Touch events
-    container.addEventListener("touchstart", (event) => {
-        if (event.touches.length > 1) return; // Ignore multi-touch
-        event.preventDefault(); // 阻止页面滚动
-        active = true;
-        touchId = event.touches[0].identifier;
-        start = {
-            x: event.touches[0].clientX,
-            y: event.touches[0].clientY
-        };
-    });
-
-    container.addEventListener("touchmove", (event) => {
-        if (!active) return;
-        event.preventDefault(); // 阻止页面滚动
-
-        // Find the correct touch point
-        const touch = Array.from(event.touches).find(t => t.identifier === touchId);
-        if (!touch) return;
-
-        handleMove(touch.clientX, touch.clientY);
-    });
-
-    container.addEventListener("touchend", (event) => {
-        const touch = Array.from(event.changedTouches).find(t => t.identifier === touchId);
-        if (!touch) return;
-
-        event.preventDefault(); // 阻止页面滚动
-        active = false;
-        resetJoystick();
-    });
-
-    function handleMove(clientX, clientY) {
-        const deltaX = clientX - start.x;
-        const deltaY = clientY - start.y;
-
-        const maxDistance = 30;
-        const distance = Math.min(maxDistance, Math.sqrt(deltaX ** 2 + deltaY ** 2));
-        const angle = Math.atan2(deltaY, deltaX);
-
-        joystickEl.style.transform = `translate(${distance * Math.cos(angle)}px, ${distance * Math.sin(angle)}px)`;
-
-        // Call the callback with normalized values (-1 to 1)
-        const normalizedX = deltaX / maxDistance;
-        const normalizedY = deltaY / maxDistance;
-        callback(normalizedX, normalizedY);
-    }
-
-    function resetJoystick() {
-        joystickEl.style.transform = "translate(0, 0)";
-        callback(0, 0);
-    }
+function setZoom(distance) {
+    zoomSlider.valueAsNumber = distance;
+    camera.position.z = zoomSlider.valueAsNumber;
 }
 
-// Initialize joysticks using olds implementation
-setupJoystick(joystickContainer, joystick, (x, y) => {
-    moleculeGroup.rotation.y += x * 0.05;
-    moleculeGroup.rotation.x += y * 0.05;
-});
+function setupJoystick(id, move) {
+    const stick = document.getElementById(id);
+    const button = stick.parentElement;
+    let pointerId, radius, startX, startY, x, y;
+    button.onpointerdown = event => {
+        if (pointerId != null || event.button !== 0) return;
+        pointerId = event.pointerId;
+        button.setPointerCapture(pointerId);
+        radius = (button.clientWidth - stick.offsetWidth) / 2;
+        startX = x = event.clientX;
+        startY = y = event.clientY;
+    };
+    button.onpointermove = event => {
+        if (event.pointerId !== pointerId) return;
+        move(event.clientX - x, event.clientY - y);
+        x = event.clientX;
+        y = event.clientY;
+        const dx = x - startX, dy = y - startY;
+        const scale = radius / Math.max(radius, Math.hypot(dx, dy));
+        stick.style.transform = `translate(${dx * scale}px, ${dy * scale}px)`;
+    };
+    button.onlostpointercapture = () => {
+        pointerId = null;
+        stick.style.transform = '';
+    };
+    button.onkeydown = event => {
+        const arrows = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] };
+        if (!Object.hasOwn(arrows, event.key)) return;
+        event.preventDefault();
+        move(...arrows[event.key]);
+    };
+}
 
-setupJoystick(cameraJoystickContainer, cameraJoystick, (x, y) => {
-    camera.position.x += x * 0.5;
-    camera.position.y -= y * 0.5;
-});
+function rotate(dx, dy) {
+    moleculeGroup.rotation.y += dx * 0.01;
+    moleculeGroup.rotation.x += dy * 0.01;
+}
 
-// Zoom slider logic
-zoomSlider.addEventListener("input", (event) => {
-    camera.position.z = event.target.value;
-});
+function pan(dx, dy) {
+    camera.position.x -= dx * 0.02;
+    camera.position.y += dy * 0.02;
+}
 
-// Add touch support for zoom slider
-zoomSlider.addEventListener("touchmove", (event) => {
-    camera.position.z = event.target.value;
-});
+setupJoystick('joystick', rotate);
+setupJoystick('camera-joystick', pan);
 
 // ─── 3D Canvas 交互增强（鼠标与触摸） ───
 (function() {
@@ -365,13 +307,8 @@ zoomSlider.addEventListener("touchmove", (event) => {
         const dx = e.clientX - lastMouseX;
         const dy = e.clientY - lastMouseY;
 
-        if (dragButton === 0) { // 左键旋转
-            moleculeGroup.rotation.y += dx * 0.01;
-            moleculeGroup.rotation.x += dy * 0.01;
-        } else if (dragButton === 2) { // 右键平移
-            camera.position.x -= dx * 0.02;
-            camera.position.y += dy * 0.02;
-        }
+        if (dragButton === 0) rotate(dx, dy);
+        else if (dragButton === 2) pan(dx, dy);
 
         lastMouseX = e.clientX;
         lastMouseY = e.clientY;
@@ -386,9 +323,10 @@ zoomSlider.addEventListener("touchmove", (event) => {
     // 鼠标滚轮缩放
     canvas.addEventListener('wheel', e => {
         e.preventDefault();
-        const delta = e.deltaY > 0 ? 1 : -1;
-        camera.position.z = Math.max(1, Math.min(50, camera.position.z + delta));
-        zoomSlider.value = Math.round(camera.position.z);
+        const unit = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 :
+            e.deltaMode === WheelEvent.DOM_DELTA_PAGE ? canvas.clientHeight : 1;
+        const delta = Math.max(-100, Math.min(100, e.deltaY * unit));
+        setZoom(camera.position.z * Math.exp(delta / 4000));
     }, { passive: false });
 
     // ─── 触摸手势 ───
@@ -419,8 +357,7 @@ zoomSlider.addEventListener("touchmove", (event) => {
             // 单指旋转
             const dx = e.touches[0].clientX - touchStartX;
             const dy = e.touches[0].clientY - touchStartY;
-            moleculeGroup.rotation.y += dx * 0.01;
-            moleculeGroup.rotation.x += dy * 0.01;
+            rotate(dx, dy);
             touchStartX = e.touches[0].clientX;
             touchStartY = e.touches[0].clientY;
         } else if (touchMode === 2 && e.touches.length === 2) {
@@ -432,17 +369,13 @@ zoomSlider.addEventListener("touchmove", (event) => {
             const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
 
             // 缩放
-            if (lastPinchDist > 0) {
+            if (lastPinchDist > 0 && dist > 0) {
                 const scale = dist / lastPinchDist;
-                camera.position.z = Math.max(1, Math.min(50, camera.position.z / scale));
-                zoomSlider.value = Math.round(camera.position.z);
+                setZoom(camera.position.z / scale);
             }
 
             // 平移 (双指移动)
-            const mdx = midX - lastTouchMidX;
-            const mdy = midY - lastTouchMidY;
-            camera.position.x -= mdx * 0.02;
-            camera.position.y += mdy * 0.02;
+            pan(midX - lastTouchMidX, midY - lastTouchMidY);
 
             lastPinchDist = dist;
             lastTouchMidX = midX;

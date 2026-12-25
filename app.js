@@ -2,7 +2,6 @@ import { setupTools } from './tools.js';
 import { lookup, standardName } from './pubchem.js';
 
 const input = document.getElementById('smiles_input');
-const loadButton = document.getElementById('load');
 const status = document.getElementById('standard_name');
 const drawing = document.getElementById('drawing');
 const sizeInput = document.getElementById('canvasSizeInput');
@@ -11,7 +10,7 @@ const forceSMILES = document.getElementById('forceSMILES');
 const logPanel = document.getElementById('log-panel');
 let debugMode = localStorage.getItem('chem2line_debug_mode') === '1';
 const auto3D = document.getElementById('auto-3d');
-const tools = setupTools(document.getElementById('tools'), { highlight, load: loadMolecule });
+const tools = setupTools(document.getElementById('tools'), { highlight, load: loadMolecule, resolveInput });
 let viewer;
 let currentCanonical;
 let currentSource;
@@ -21,17 +20,7 @@ let canvasSize;
 let lastSVG;
 let pending;
 
-function setHealthStatus(target, state, text) {
-    const light = document.getElementById(target + '-light');
-    const label = document.getElementById(target + '-health-text');
-    if (light) {
-        light.classList.remove('light-red', 'light-yellow', 'light-green');
-        if (state === 'green') light.classList.add('light-green');
-        else if (state === 'yellow') light.classList.add('light-yellow');
-        else light.classList.add('light-red');
-    }
-    if (label && text) label.innerText = text;
-}
+const rdkitStatus = document.getElementById('rdkit-health-text');
 
 async function updateModel() {
     const smiles = currentCanonical;
@@ -71,11 +60,17 @@ function cancelQuery() {
 online.checked = localStorage.getItem('chem2line_pubchem_online') !== '0';
 forceSMILES.checked = localStorage.getItem('chem2line_force_smiles') === '1';
 online.onchange = () => {
-    if (!online.checked) cancelQuery();
+    if (!online.checked) {
+        cancelQuery();
+        tools.cancelLookups();
+    }
     localStorage.setItem('chem2line_pubchem_online', online.checked ? '1' : '0');
 };
 forceSMILES.onchange = () => {
-    if (forceSMILES.checked) cancelQuery();
+    if (forceSMILES.checked) {
+        cancelQuery();
+        tools.cancelLookups();
+    }
     localStorage.setItem('chem2line_force_smiles', forceSMILES.checked ? '1' : '0');
 };
 
@@ -141,9 +136,7 @@ async function redraw() {
 
 for (const id of drawOptions) document.getElementById(id).addEventListener('input', redraw);
 
-function responsiveSize() {
-    return Math.min(document.getElementById('right-panel').clientWidth - 20, 400);
-}
+const defaultSize = 400;
 
 function setSize(size) {
     canvasSize = size;
@@ -151,10 +144,7 @@ function setSize(size) {
     viewer?.resizeViewer(size);
 }
 
-setSize(Number(localStorage.getItem('chem2line_canvas_size')) || responsiveSize());
-window.addEventListener('resize', () => {
-    if (window.innerWidth <= 768) viewer?.resizeViewer(responsiveSize());
-});
+setSize(Number(localStorage.getItem('chem2line_canvas_size')) || defaultSize);
 document.getElementById('apply-size').onclick = () => {
     if (!sizeInput.reportValidity()) return;
     setSize(Number(sizeInput.value));
@@ -182,40 +172,20 @@ function resetFrontendState() {
         document.getElementById(id).replaceChildren();
     }
     setSVG('');
-    setSize(responsiveSize());
+    setSize(defaultSize);
     updateModel();
 }
 
 async function displayIsomers(isomers) {
     const container = document.getElementById('isomers');
-    if (!container) return;
-    container.innerHTML = '';
-    const list = document.createElement('div');
-    list.style.display = 'flex';
-    list.style.flexWrap = 'wrap';
-    list.style.gap = '8px';
+    const list = document.createDocumentFragment();
     for (const it of isomers) {
         const box = document.createElement('div');
-        box.style.border = '1px solid #ddd';
-        box.style.padding = '6px';
-        box.style.width = '140px';
-        box.style.boxSizing = 'border-box';
-        box.style.background = '#fafafa';
-
         const title = document.createElement('div');
-        title.style.fontSize = '12px';
-        title.style.wordBreak = 'break-all';
-        title.innerText = 'CID:' + it.cid + '  ' + (it.smiles || '');
+        title.innerText = it.id + '  ' + it.smiles;
         box.appendChild(title);
 
         const thumbWrap = document.createElement('div');
-        thumbWrap.style.width = '120px';
-        thumbWrap.style.height = '120px';
-        thumbWrap.style.overflow = 'hidden';
-        thumbWrap.style.display = 'flex';
-        thumbWrap.style.alignItems = 'center';
-        thumbWrap.style.justifyContent = 'center';
-        thumbWrap.style.marginTop = '6px';
         try {
             thumbWrap.innerHTML = await Chem2Line.toSVG(it.smiles, { width: 120, height: 120 });
         } catch (error) {
@@ -225,13 +195,12 @@ async function displayIsomers(isomers) {
 
         const btn = document.createElement('button');
         btn.innerText = '加载';
-        btn.style.marginTop = '6px';
-        btn.onclick = () => loadMolecule(it.smiles, '已加载 CID:' + it.cid);
+        btn.onclick = () => loadMolecule(it.smiles, '已加载 ' + it.id);
         box.appendChild(btn);
 
         list.appendChild(box);
     }
-    container.appendChild(list);
+    container.replaceChildren(list);
 }
 
 function copySVG() {
@@ -259,7 +228,7 @@ function copySVG() {
                             if (blob) {
                                 const item = new ClipboardItem({ 'image/png': blob });
                                 await navigator.clipboard.write([item]);
-                                alert('图片已复制到剪贴板（PNG）');
+                                alert('图片已复制到剪贴板');
                             } else {
                                 alert('生成 PNG 失败');
                             }
@@ -372,18 +341,57 @@ function displayMolecule(source, result, message) {
     updateModel();
 }
 
+let nameDatabase;
+
+async function loadNames() {
+    const response = await fetch(new URL('./names-zh.json', import.meta.url));
+    if (!response.ok) throw new Error('中文名称库加载失败：HTTP ' + response.status);
+    return response.json();
+}
+
+async function resolveInput(text, signal) {
+    if (forceSMILES.checked) throw new Error('强制 SMILES 模式：无法解析输入');
+    // 多个查询共享静态文件。取消单次查询时保留下载。
+    if (!nameDatabase) {
+        nameDatabase = loadNames().catch(error => {
+            nameDatabase = null;
+            throw error;
+        });
+    }
+    const { names, structures } = await nameDatabase;
+    signal.throwIfAborted();
+    const name = text.normalize('NFC')
+        .replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+        .replace(/[‐‑‒–—―−]/g, '-').replace(/\s+/g, ' ').trim();
+    if (Object.hasOwn(names, name)) {
+        const local = [];
+        for (const id of names[name]) {
+            for (const smiles of structures[id]) {
+                if (!local.some(item => item.smiles === smiles)) local.push({ id, smiles });
+            }
+        }
+        if (local.length) return local;
+        if (!online.checked) throw new Error('名称库已收录该名称，暂无可用结构');
+    }
+    if (!online.checked) throw new Error('本地未找到匹配结构，PubChem 联网模式已关闭');
+    debugLog('查询 PubChem：' + text);
+    const matches = await lookup(text, signal);
+    if (!matches.length) throw new Error('PubChem 未找到匹配的名称或分子式');
+    return matches;
+}
+
 async function loadMolecule(text = input.value.trim(), message = '使用本地解析的 SMILES') {
     cancelQuery();
-    if (!text) return alert('请输入 SMILES 或化学名称');
+    if (!text) return alert('请输入名称、分子式或 SMILES');
     const request = ++revision;
     document.getElementById('isomers').replaceChildren();
     status.textContent = '正在本地解析…';
-    setHealthStatus('rdkit', 'yellow', 'RDKit 加载中');
+    rdkitStatus.textContent = 'RDKit 加载中';
     try {
         await Chem2Line.init();
-        setHealthStatus('rdkit', 'green', 'RDKit 正常');
+        rdkitStatus.textContent = 'RDKit 正常';
     } catch (error) {
-        setHealthStatus('rdkit', 'red', 'RDKit 加载失败');
+        rdkitStatus.textContent = 'RDKit 加载失败';
         if (revision === request) status.textContent = error.message;
         return;
     }
@@ -403,28 +411,20 @@ async function loadMolecule(text = input.value.trim(), message = '使用本地�
         displayMolecule(text, result, message);
         return;
     }
-    if (forceSMILES.checked || !online.checked) {
-        status.textContent = forceSMILES.checked ? '强制SMILES模式：无法解析输入' : '本地解析失败，PubChem 联网模式已关闭';
-        return;
-    }
-
     const controller = pending = new AbortController();
-    status.textContent = '正在查询 PubChem…';
-    debugLog('查询 PubChem：' + text);
+    status.textContent = '正在查找分子…';
     try {
-        const matches = await lookup(text, controller.signal);
+        const matches = await resolveInput(text, controller.signal);
         if (controller !== pending) return;
         if (matches.length === 1) {
             const result = await Chem2Line.analyze(matches[0].smiles, drawingOptions());
-            if (pending === controller) displayMolecule(matches[0].smiles, result, '从 PubChem 获取到 SMILES');
-        } else if (matches.length) {
-            status.textContent = '请从 PubChem 结果中选择分子';
-            await displayIsomers(matches);
+            if (pending === controller) displayMolecule(matches[0].smiles, result, '已加载 ' + matches[0].id);
         } else {
-            status.textContent = 'PubChem 未返回 SMILES，请检查名称或分子式';
+            status.textContent = '请选择匹配的分子';
+            await displayIsomers(matches);
         }
     } catch (error) {
-        if (!controller.signal.aborted) status.textContent = 'PubChem 查询失败：' + error.message;
+        if (!controller.signal.aborted) status.textContent = error.message;
     } finally {
         if (controller === pending) pending = null;
     }
@@ -435,7 +435,10 @@ input.oninput = () => {
     cancelQuery();
     status.textContent = '';
 };
-loadButton.onclick = () => loadMolecule();
+document.getElementById('molecule-input').onsubmit = event => {
+    event.preventDefault();
+    loadMolecule();
+};
 document.getElementById('reset').onclick = resetFrontendState;
 document.getElementById('copy-png').onclick = copySVG;
 document.getElementById('copy-svg').onclick = copySVGSource;
