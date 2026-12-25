@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chem2Line WebEz Edition</title>
+    <link rel="stylesheet" href="tools.css">
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; display: flex; flex-direction: column; background-color: white; min-height: 100vh; }
+        #header { width: 100%; text-align: center; padding: 10px; background-color: #f0f0f0; font-size: 20px; font-weight: bold; border-bottom: 1px solid #ddd; }
+        #main { display: flex; flex-direction: row; flex-grow: 1; }
+        #left-panel { width: 50%; display: flex; flex-direction: column; align-items: center; border-right: 1px solid #ddd; overflow-y: auto; }
+        #right-panel { width: 50%; display: flex; flex-direction: column; align-items: center; padding: 10px; }
+        #right-panel:not(.show-model) > :is(#viewer, #joystick-row) { display: none; }
+        #drawing svg { max-width: 100%; height: auto; }
+        #descrs, #can_smiles { overflow-wrap: anywhere; }
+        #model-status { margin-top: 8px; color: #555; font-size: 14px; }
+        #log-panel { position: fixed; bottom: 0; left: 0; right: 0; margin: 0; height: 150px; background: #1a1a1a; color: white; padding: 8px; overflow: auto; white-space: pre-wrap; z-index: 10000; }
+        canvas { border: 1px solid #ddd; background-color: white; max-width: 100%; touch-action: none; }
+        #joystick-row { display: flex; align-items: center; margin-top: 10px; flex-wrap: wrap; justify-content: center; gap: 10px; }
+        #joystick-container, #camera-joystick-container {
+            width: 100px; height: 100px; background: rgba(0, 0, 0, 0.1); border-radius: 50%;
+            position: relative; touch-action: none;
+        }
+        #joystick, #camera-joystick {
+            position: absolute; width: 40px; height: 40px; background: rgba(0, 0, 0, 0.5); border-radius: 50%; top: 30px; left: 30px;
+        }
+        #zoom-slider { margin: 0 10px; width: 150px; }
+        #health-indicators {
+            margin-top: 8px;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            font-size: 12px;
+            color: #666;
+        }
+        .health-item { display: inline-flex; align-items: center; gap: 4px; }
+        .health-light { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+        .light-red { background: #d93025; }
+        .light-yellow { background: #f9ab00; }
+        .light-green { background: #188038; }
+
+        /* 输入区域优化 */
+        #smiles_input { font-size: 16px; padding: 6px 8px; border: 1px solid #ccc; border-radius: 4px; }
+        button { padding: 6px 12px; border: 1px solid #ccc; border-radius: 4px; background: #f8f8f8; cursor: pointer; font-size: 14px; }
+        button:active { background: #e0e0e0; }
+
+        /* ─── 移动端响应式 ─── */
+        @media screen and (max-width: 768px) {
+            #header { font-size: 16px; padding: 8px; }
+            #main { flex-direction: column; }
+            #left-panel { width: 100%; border-right: none; border-bottom: 1px solid #ddd; }
+            #right-panel { width: 100%; padding: 10px; }
+
+            #left-panel > div { padding: 10px !important; }
+
+            /* 输入框全宽 */
+            #smiles_input { width: 100% !important; font-size: 16px; }
+
+            /* 按钮换行 */
+            #left-panel button { margin-top: 6px; }
+
+            /* 画布自适应 */
+            canvas#viewer { width: 100% !important; height: auto !important; aspect-ratio: 1; }
+
+            /* 摇杆行 */
+            #joystick-row { flex-wrap: wrap; gap: 12px; padding: 0 10px; }
+            #joystick-container, #camera-joystick-container { width: 80px; height: 80px; }
+            #joystick, #camera-joystick { width: 32px; height: 32px; top: 24px; left: 24px; }
+            #zoom-slider { width: 100%; max-width: 200px; }
+
+            /* SVG 图片自适应 */
+            #drawing svg { width: 100% !important; height: auto !important; max-width: 100%; }
+
+            /* 同分异构体列表 */
+            #isomers > div { justify-content: center !important; }
+            #isomers > div > div { width: 45% !important; min-width: 140px; }
+
+            /* 选项区域紧凑 */
+            #left-panel label { font-size: 13px; }
+            #left-panel input[type="text"],
+            #left-panel input[type="number"] { font-size: 14px; padding: 4px 6px; }
+
+            /* 底部信息 */
+            #desktop-version-info { font-size: 12px; }
+        }
+
+        /* 超小屏幕（<480px） */
+        @media screen and (max-width: 480px) {
+            #header { font-size: 14px; }
+            #joystick-container, #camera-joystick-container { width: 70px; height: 70px; }
+            #joystick, #camera-joystick { width: 28px; height: 28px; top: 21px; left: 21px; }
+            button { font-size: 13px; padding: 5px 10px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="header">Chem2Line WebEz Edition</div>
+    <div id="main">
+        <div id="left-panel">
+                        <div style="width:100%; padding:8px; box-sizing:border-box;">
+                            <h2>分子显示</h2>
+                            <div id="molecule">
+                                <div id="drawing"></div>
+                                <div id="can_smiles" style="margin-top:6px; color:#333;"></div>
+                            </div>
+                            <div style="margin-top:8px;">
+                                输入：<input id="smiles_input" type="text" value="CCO" style="width:60%; min-width:120px;" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"> <button id="load">加载</button>
+                                <button id="reset" style="margin-left:8px;">重置</button>
+                                <input type="checkbox" id="forceSMILES" style="margin-left:8px;"> <label for="forceSMILES" style="font-size:12px;">强制SMILES</label>
+                                <input type="checkbox" id="pubchemOnline" style="margin-left:8px;"> <label for="pubchemOnline" style="font-size:12px;" title="允许通过 PubChem 查询化学名称和分子式">联网访问 PubChem</label>
+                            </div>
+                            <div id="descrs" style="margin-top:8px;"></div>
+                            <div style="margin-top:6px;">
+                                <button id="copy-png">复制 图片 (PNG)</button>
+                                <button id="copy-svg" style="margin-left:8px;">复制 SVG 源</button>
+                                <button id="open-svg" style="margin-left:8px;">在新标签打开 SVG</button>
+                                <button id="get-name-btn" style="margin-left:8px;">获取标准命名（IUPAC）</button>
+                            </div>
+                            <div id="standard_name" style="margin-top:8px; color:#222;"></div>
+                            <div id="isomers" style="margin-top:8px; color:#222;"></div>
+                            <div style="margin-top:8px;">
+                                <label for="canvasSizeInput">画布尺寸（px，正方形）</label>
+                                <input id="canvasSizeInput" type="number" required min="100" max="1600" style="margin-left:8px; width:100px;" />
+                                <button id="apply-size" style="margin-left:8px;">应用</button>
+                            </div>
+
+                            <div style="margin-top:8px;">
+                                <input type="checkbox" id="addAtomIndices"> <label for="addAtomIndices">显示原子索引</label>
+                                <input type="checkbox" id="addBondIndices" style="margin-left:12px;"> <label for="addBondIndices">显示键索引</label>
+                                <input type="checkbox" id="addStereoAnnotation" style="margin-left:12px;"> <label for="addStereoAnnotation">显示立体注释</label>
+                            </div>
+                            <div style="margin-top:8px;">
+                                <input type="checkbox" id="explicitMethyl"> <label for="explicitMethyl">显示显式氢</label>
+                            </div>
+                            <div style="margin-top:8px;">
+                                <label for="legend">戳记</label>
+                                <input type="text" id="legend" style="margin-left:8px; width:40%;">
+                            </div>
+                            <div style="margin-top:8px;">
+                                <label for="legendFontSize">图例字体大小</label>
+                                <input type="text" id="legendFontSize" style="margin-left:8px; width:80px;">
+                                <label for="bondLineWidth" style="margin-left:12px;">键线宽度</label>
+                                <input type="number" id="bondLineWidth" style="margin-left:8px; width:80px;">
+                            </div>
+
+                            <div style="margin-top:12px; border-top:1px solid #eee; padding-top:8px;">
+                                <strong>3D 选项</strong>
+                                <label><input type="checkbox" id="auto-3d" checked>自动生成 3D</label><br>
+                                <label for="modelType">显示模型：</label>
+                                <select id="modelType">
+                                    <option value="ball_and_stick">球棍模型 (Ball & Stick)</option>
+                                    <option value="space_filling">比例模型 (Space Filling)</option>
+                                </select>
+                                <br>
+                                <input type="checkbox" id="showBondAngles"> <label for="showBondAngles">显示键角弧度</label>
+                                <input type="checkbox" id="showSurface" style="margin-left:12px;"> <label for="showSurface">显示几何构型 (多面体)</label>
+                            </div>
+                        </div>
+            <div id="health-indicators">
+                <div class="health-item" id="rdkit-health-item" title="RDKit 初始化状态">
+                    <span class="health-light light-yellow" id="rdkit-light"></span>
+                    <span id="rdkit-health-text">RDKit 按需加载</span>
+                </div>
+                <div class="health-item" id="webgl-health-item" title="WebGL 初始化状态">
+                    <span class="health-light light-yellow" id="webgl-light"></span>
+                    <span id="webgl-health-text">WebGL 按需加载</span>
+                </div>
+            </div>
+            <div id="desktop-version-info" style="margin-top: 20px; text-align: center; font-size: 14px; color: gray;">
+                <p>获取 <a href="https://github.com/Ziyang-Bai/Chem2Line" target="_blank" style="color: blue; text-decoration: none;">Chem2Line桌面版</a> 使用更完整的功能！</p>
+                <p>开发者 <a href="https://Ziyang-Bai.com" target="_blank" style="color: blue; text-decoration: none;">Ziyang-Bai</a></p>
+                <p>访问 <a href="https://github.com/Ziyang-Bai/Chem2Line" target="_blank" style="color: blue; text-decoration: none;">软件仓库</a> 保持领先！</p>
+            </div>
+        </div>
+        <div id="right-panel">
+            <canvas id="viewer"></canvas>
+            <div id="model-status" role="status"></div>
+            <div id="joystick-row">
+                <div id="joystick-container">
+                    <div id="joystick"></div>
+                </div>
+                <input id="zoom-slider" type="range" min="1" max="50" value="20">
+                <div id="camera-joystick-container">
+                    <div id="camera-joystick"></div>
+                </div>
+            </div>
+            <section id="tools" aria-label="分子工具"></section>
+        </div>
+    </div>
+    <pre id="log-panel" hidden></pre>
+    <script src="assets/chem2line.js"></script>
+    <script type="module" src="app.js"></script>
+</body>
+</html>
