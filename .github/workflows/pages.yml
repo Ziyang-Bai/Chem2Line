@@ -4,8 +4,13 @@ on:
   push:
     branches: [main]
     paths:
-      - 'chem2line/web/**'
-      - '!chem2line/web/olds/**'
+      - 'index.html'
+      - '*.js'
+      - 'tools.css'
+      - 'names-zh.json'
+      - 'assets/**'
+      - '_headers'
+      - 'LICENSE'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -25,16 +30,16 @@ jobs:
           persist-credentials: false
 
       - name: Assemble static site
-        working-directory: chem2line/web
         run: |
           mkdir dist
-          cp -R index.html app.js pubchem.js viewer3d.js tools.js tools.css names-zh.json assets LICENSE _headers dist/
+          cp -R index.html app.js pubchem.js viewer3d.js tools.js tools.css history.js offline.js names-zh.json assets LICENSE _headers dist/
+          sed "s/^const release = 'dev';$/const release = '${GITHUB_SHA}';/" sw.js > dist/sw.js
 
       - name: Publish to pages
         uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_branch: pages
-          publish_dir: chem2line/web/dist
+          publish_dir: dist
           disable_nojekyll: true
           commit_message: 'build(pages): publish static site from'

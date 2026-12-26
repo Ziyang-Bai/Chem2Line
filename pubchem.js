@@ -4,7 +4,11 @@ const properties = 'property/SMILES,ConnectivitySMILES';
 async function request(path, signal, query = {}) {
     const url = new URL(base + path + '/JSON');
     url.search = new URLSearchParams(query);
-    const response = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]) });
+    const response = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]) })
+        .catch(error => {
+            if (error instanceof TypeError && !navigator.onLine) throw new Error('离线时无法查询 PubChem');
+            throw error;
+        });
     if (response.status === 404) return null;
     if (!response.ok) throw new Error('PubChem HTTP ' + response.status);
     return response.json();

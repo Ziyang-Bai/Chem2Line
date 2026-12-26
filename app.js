@@ -1,4 +1,6 @@
 import { setupTools } from './tools.js';
+import { setupHistory } from './history.js';
+import { setupOffline, namesCached } from './offline.js';
 import { lookup, standardName } from './pubchem.js';
 
 const input = document.getElementById('smiles_input');
@@ -11,6 +13,8 @@ const logPanel = document.getElementById('log-panel');
 let debugMode = localStorage.getItem('chem2line_debug_mode') === '1';
 const auto3D = document.getElementById('auto-3d');
 const tools = setupTools(document.getElementById('tools'), { highlight, load: loadMolecule, resolveInput });
+const record = setupHistory(document.getElementById('history'), loadMolecule);
+const downloads = document.querySelectorAll('#downloads button');
 let viewer;
 let currentCanonical;
 let currentSource;
@@ -112,6 +116,7 @@ function drawingOptions() {
 function setSVG(svg) {
     lastSVG = svg;
     drawing.innerHTML = svg;
+    for (const button of downloads) button.disabled = !svg;
 }
 
 async function highlight(smarts) {
@@ -176,7 +181,7 @@ function resetFrontendState() {
     updateModel();
 }
 
-async function displayIsomers(isomers) {
+async function displayIsomers(isomers, query, signal) {
     const container = document.getElementById('isomers');
     const list = document.createDocumentFragment();
     for (const it of isomers) {
@@ -193,9 +198,10 @@ async function displayIsomers(isomers) {
         }
         box.appendChild(thumbWrap);
 
+        if (signal.aborted) return;
         const btn = document.createElement('button');
         btn.innerText = '加载';
-        btn.onclick = () => loadMolecule(it.smiles, '已加载 ' + it.id);
+        btn.onclick = () => loadMolecule(it.smiles, '已加载 ' + it.id, query);
         box.appendChild(btn);
 
         list.appendChild(box);
@@ -203,58 +209,64 @@ async function displayIsomers(isomers) {
     container.replaceChildren(list);
 }
 
-function copySVG() {
-    const svg = lastSVG;
-    if (!svg) return alert('没有可复制的 SVG');
+function svgBlob() {
+    return new Blob([lastSVG], { type: 'image/svg+xml;charset=utf-8' });
+}
 
-    // 渲染为 PNG，并只将 PNG 写入剪贴板以避免多 ClipboardItem 限制
+async function pngBlob() {
+    const url = URL.createObjectURL(svgBlob());
     try {
-        const svgBlob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
-        const url = URL.createObjectURL(svgBlob);
-        const img = new Image();
-        img.onload = async function () {
-            try {
-                const canvas = document.createElement('canvas');
-                canvas.width = img.naturalWidth || img.width || 800;
-                canvas.height = img.naturalHeight || img.height || 600;
-                const ctx = canvas.getContext('2d');
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
-                ctx.drawImage(img, 0, 0);
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        canvas.getContext('2d').drawImage(image, 0, 0);
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+        if (!blob) throw new Error('生成 PNG 失败');
+        return blob;
+    } finally {
+        URL.revokeObjectURL(url);
+    }
+}
 
-                canvas.toBlob(async function (blob) {
-                    try {
-                        if (window.navigator.clipboard && window.ClipboardItem) {
-                            // 仅写入 PNG
-                            if (blob) {
-                                const item = new ClipboardItem({ 'image/png': blob });
-                                await navigator.clipboard.write([item]);
-                                alert('图片已复制到剪贴板');
-                            } else {
-                                alert('生成 PNG 失败');
-                            }
-                        } else {
-                            const pngUrl = URL.createObjectURL(blob);
-                            window.open(pngUrl, '_blank');
-                            alert('浏览器不支持直接复制图片，已在新标签打开 PNG，右键复制或保存。');
-                        }
-                    } catch (e) {
-                        alert('复制图片失败: ' + e);
-                    } finally {
-                        URL.revokeObjectURL(url);
-                    }
-                }, 'image/png');
-            } catch (e) {
-                URL.revokeObjectURL(url);
-                alert('处理 SVG 失败: ' + e);
-            }
-        };
-        img.onerror = function (e) {
-            URL.revokeObjectURL(url);
-            alert('SVG 转图片加载失败');
-        };
-        img.src = url;
-    } catch (e) {
-        alert('复制失败: ' + e);
+function download(blob, format) {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'Chem2Line.' + format;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+async function exportFile(format) {
+    try {
+        if (format === 'svg') return download(svgBlob(), format);
+        if (format === 'png') return download(await pngBlob(), format);
+        const mol = await Chem2Line.toMolBlock(currentSource);
+        const block = mol.endsWith('\n') ? mol : mol + '\n';
+        const blob = format === 'sdf'
+            ? new Blob([block, '$$$$\n'], { type: 'chemical/x-mdl-sdfile' })
+            : new Blob([block], { type: 'chemical/x-mdl-molfile' });
+        download(blob, format);
+    } catch (error) {
+        status.textContent = '下载失败：' + error.message;
+    }
+}
+
+for (const button of downloads) button.onclick = () => exportFile(button.value);
+
+async function copyPNG() {
+    if (!lastSVG) return alert('没有可复制的图片');
+    try {
+        if (!navigator.clipboard || !window.ClipboardItem) {
+            await exportFile('png');
+            return;
+        }
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob() })]);
+        alert('图片已复制到剪贴板');
+    } catch (error) {
+        alert('复制图片失败：' + error.message);
     }
 }
 
@@ -322,7 +334,7 @@ async function fetchStandardName() {
     }
 }
 
-function displayMolecule(source, result, message) {
+function displayMolecule(source, result, message, query) {
     const { smiles, svg, descriptors, fingerprint } = result;
     currentSource = source;
     activeSmarts = '';
@@ -338,6 +350,7 @@ function displayMolecule(source, result, message) {
     status.textContent = message;
     debugLog(message + '：' + smiles);
     tools.show(source, result);
+    record(query, smiles);
     updateModel();
 }
 
@@ -345,6 +358,8 @@ const namesURL = new URL('./names-zh.json?v=1', import.meta.url);
 const namesMirror = namesURL.hostname === 'chem2line.pages.dev' ? 'c2l.efish.top' : 'chem2line.pages.dev';
 const nameQueries = new WeakMap();
 let nameDatabase;
+
+setupOffline(namesURL, () => nameDatabase ??= loadNames());
 
 async function readNames(response) {
     const data = await response.json();
@@ -367,7 +382,11 @@ async function loadNames() {
     try {
         cache = await globalThis.caches?.open('chem2line-names');
         const saved = await cache?.match(namesURL);
-        if (saved) return await readNames(saved);
+        if (saved) {
+            const data = await readNames(saved);
+            namesCached();
+            return data;
+        }
     } catch (error) {
         debugLog('读取名称库缓存失败：' + error.message);
     }
@@ -383,7 +402,10 @@ async function loadNames() {
                 } else {
                     const copy = cache && response.clone();
                     const data = await readNames(response);
-                    if (cache) cache.put(namesURL, copy).catch(error => debugLog('保存名称库失败：' + error.message));
+                    if (cache) {
+                        await cache.put(namesURL, copy).then(namesCached)
+                            .catch(error => debugLog('保存名称库失败：' + error.message));
+                    }
                     return data;
                 }
             } catch (error) {
@@ -426,7 +448,7 @@ async function resolveInput(text, signal) {
     return matches;
 }
 
-async function loadMolecule(text = input.value.trim(), message = '使用本地解析的 SMILES') {
+async function loadMolecule(text = input.value.trim(), message = '使用本地解析的 SMILES', query = text) {
     cancelQuery();
     if (!text) return alert('请输入名称、分子式或 SMILES');
     const request = ++revision;
@@ -454,7 +476,7 @@ async function loadMolecule(text = input.value.trim(), message = '使用本地�
     }
     if (revision !== request) return;
     if (result) {
-        displayMolecule(text, result, message);
+        displayMolecule(text, result, message, query);
         return;
     }
     const controller = pending = new AbortController();
@@ -464,10 +486,10 @@ async function loadMolecule(text = input.value.trim(), message = '使用本地�
         if (controller !== pending) return;
         if (matches.length === 1) {
             const result = await Chem2Line.analyze(matches[0].smiles, drawingOptions());
-            if (pending === controller) displayMolecule(matches[0].smiles, result, '已加载 ' + matches[0].id);
+            if (pending === controller) displayMolecule(matches[0].smiles, result, '已加载 ' + matches[0].id, query);
         } else {
             status.textContent = '请选择匹配的分子';
-            await displayIsomers(matches);
+            await displayIsomers(matches, query, controller.signal);
         }
     } catch (error) {
         if (!controller.signal.aborted) status.textContent = error.message;
@@ -483,10 +505,10 @@ input.oninput = () => {
 };
 document.getElementById('molecule-input').onsubmit = event => {
     event.preventDefault();
-    loadMolecule();
+    loadMolecule(input.value.trim(), undefined, input.value);
 };
 document.getElementById('reset').onclick = resetFrontendState;
-document.getElementById('copy-png').onclick = copySVG;
+document.getElementById('copy-png').onclick = copyPNG;
 document.getElementById('copy-svg').onclick = copySVGSource;
 document.getElementById('open-svg').onclick = openSVGTab;
 document.getElementById('get-name-btn').onclick = fetchStandardName;

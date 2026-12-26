@@ -1,3 +1,6 @@
+/sw.js
+  Cache-Control: no-cache
+
 /assets/*.mjs
   Content-Type: text/javascript; charset=utf-8
 

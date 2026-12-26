@@ -23,6 +23,14 @@
         </div>
         <div id="standard_name" role="status"></div>
         <div id="isomers"></div>
+        <details id="history">
+            <summary>查询历史 <span role="status"></span></summary>
+            <label><input type="checkbox" checked>记录查询</label>
+            <button type="button" id="history-clear" disabled>清空历史</button>
+            <div id="history-empty" hidden>暂无查询记录</div>
+            <ol class="tool-table"></ol>
+            <button type="button" id="history-more" hidden>显示更多</button>
+        </details>
     </header>
 
     <main>
@@ -110,6 +118,13 @@
                 <button id="copy-svg">复制 SVG 源</button>
                 <button id="open-svg">在新标签打开 SVG</button>
             </p>
+            <p id="downloads" class="row">
+                下载
+                <button type="button" value="png" disabled>PNG</button>
+                <button type="button" value="svg" disabled>SVG</button>
+                <button type="button" value="mol" disabled>MOL</button>
+                <button type="button" value="sdf" disabled>SDF</button>
+            </p>
             <div class="row">
                 <label><input type="checkbox" id="addAtomIndices">显示原子索引</label>
                 <label><input type="checkbox" id="addBondIndices">显示键索引</label>
@@ -149,7 +164,7 @@
     </main>
 
     <footer>
-        <p><span id="rdkit-health-text">RDKit 按需加载</span> / <span id="webgl-health-text">WebGL 按需加载</span></p>
+        <p><span id="rdkit-health-text">RDKit 按需加载</span> / <span id="webgl-health-text">WebGL 按需加载</span> / <span id="offline-status" role="status"></span></p>
         <a href="https://github.com/Ziyang-Bai/Chem2Line/releases" target="_blank">桌面版</a>
         <a href="https://github.com/Ziyang-Bai/Chem2Line" target="_blank">软件仓库</a>
         <a href="https://ziyangbai.com" target="_blank">Ziyang-Bai</a>

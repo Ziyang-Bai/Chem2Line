@@ -5,8 +5,7 @@
   "license": "GPL-3.0-only",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Ziyang-Bai/Chem2Line.git",
-    "directory": "chem2line/web"
+    "url": "git+https://github.com/Ziyang-Bai/Chem2Line.git"
   },
   "main": "./assets/index.mjs",
   "types": "./assets/index.d.mts",
