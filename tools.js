@@ -37,7 +37,7 @@ function displayBatchRow(row, item, loadButton) {
     const image = new Image(88, 60);
     image.alt = item.smiles + ' 的结构式';
     image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(item.svg);
-    preview.append(image, loadButton(item.smiles));
+    preview.append(image, loadButton(item.smiles, item.input));
     const formula = document.createElement('strong');
     formula.textContent = item.formula;
     molecule.prepend(formula, document.createElement('br'));
@@ -158,11 +158,11 @@ export function setupTools(root, { highlight, load, resolveInput }) {
         return '找到多个匹配结果';
     });
 
-    function loadButton(text) {
+    function loadButton(text, query) {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = '加载';
-        button.onclick = () => load(text);
+        button.onclick = () => load(text, undefined, query);
         return button;
     }
 
