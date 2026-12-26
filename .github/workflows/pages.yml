@@ -26,7 +26,6 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          sparse-checkout: chem2line/web
           persist-credentials: false
 
       - name: Assemble static site
