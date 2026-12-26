@@ -18,8 +18,13 @@ function structures(data) {
 
 export async function lookup(input, signal) {
     const term = encodeURIComponent(input);
+    if (/^\d{2,7}-\d{2}-\d$/.test(input)) {
+        const matches = structures(await request(`xref/RN/${term}/${properties}`, signal));
+        if (matches.length) return matches.slice(0, 12);
+    }
+    const isFormula = /^(?:[A-Z][a-z]?\d*)+$/.test(input);
     // 名称索引中的分子式别名可能只指向一种异构体。
-    if (/^(?:[A-Z][a-z]?\d*)+$/.test(input) && /\d/.test(input)) {
+    if (isFormula && /\d/.test(input)) {
         const data = await request(`fastformula/${term}/${properties}`, signal, { MaxRecords: 20 });
         const matches = structures(data);
         if (matches.length) return matches.slice(0, 12);
@@ -27,7 +32,8 @@ export async function lookup(input, signal) {
     const matches = structures(await request(`name/${term}/${properties}`, signal));
     if (matches.length) return matches;
 
-    for (const kind of ['name', 'fastformula', 'formula']) {
+    const kinds = isFormula ? ['name', 'fastformula', 'formula'] : ['name'];
+    for (const kind of kinds) {
         const query = kind === 'fastformula' ? { MaxRecords: 20 } : {};
         let data = await request(`${kind}/${term}/cids`, signal, query);
         const key = data?.Waiting?.ListKey;
