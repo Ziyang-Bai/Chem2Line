@@ -341,32 +341,78 @@ function displayMolecule(source, result, message) {
     updateModel();
 }
 
+const namesURL = new URL('./names-zh.json?v=1', import.meta.url);
+const namesMirror = namesURL.hostname === 'chem2line.pages.dev' ? 'c2l.efish.top' : 'chem2line.pages.dev';
+const nameQueries = new WeakMap();
 let nameDatabase;
 
+async function readNames(response) {
+    const data = await response.json();
+    if (data?.names && data.structures) {
+        let found = false;
+        for (const name in data.names) {
+            const ids = data.names[name];
+            if (!Array.isArray(ids) || !ids.length || !ids.every(id => Array.isArray(data.structures[id]))) {
+                throw new Error('名称库索引错误');
+            }
+            found = true;
+        }
+        if (found) return data;
+    }
+    throw new Error('名称库格式错误');
+}
+
 async function loadNames() {
-    const response = await fetch(new URL('./names-zh.json', import.meta.url));
-    if (!response.ok) throw new Error('中文名称库加载失败：HTTP ' + response.status);
-    return response.json();
+    let cache;
+    try {
+        cache = await globalThis.caches?.open('chem2line-names');
+        const saved = await cache?.match(namesURL);
+        if (saved) return await readNames(saved);
+    } catch (error) {
+        debugLog('读取名称库缓存失败：' + error.message);
+    }
+
+    const mirror = new URL('/names-zh.json' + namesURL.search, 'https://' + namesMirror);
+    for (const url of [namesURL, mirror]) {
+        for (let attempt = 0; attempt < 2; attempt++) {
+            try {
+                const response = await fetch(url, { signal: AbortSignal.timeout(12000), cache: 'no-store' });
+                if (!response.ok) {
+                    debugLog(`${url.hostname} 名称库：HTTP ${response.status}`);
+                    if (response.status < 500 && response.status !== 408) break;
+                } else {
+                    const copy = cache && response.clone();
+                    const data = await readNames(response);
+                    if (cache) cache.put(namesURL, copy).catch(error => debugLog('保存名称库失败：' + error.message));
+                    return data;
+                }
+            } catch (error) {
+                debugLog(`${url.hostname} 名称库：${error.message}`);
+            }
+            if (!attempt) await new Promise(resolve => setTimeout(resolve, 500));
+        }
+    }
+    nameDatabase = null;
+    return null;
 }
 
 async function resolveInput(text, signal) {
     if (forceSMILES.checked) throw new Error('强制 SMILES 模式：无法解析输入');
-    // 多个查询共享静态文件。取消单次查询时保留下载。
-    if (!nameDatabase) {
-        nameDatabase = loadNames().catch(error => {
-            nameDatabase = null;
-            throw error;
-        });
+    // 共享下载，失败时同一批次只尝试一次，下次提交可重新加载。
+    if (!nameQueries.has(signal)) {
+        nameDatabase ??= loadNames();
+        nameQueries.set(signal, nameDatabase);
     }
-    const { names, structures } = await nameDatabase;
+    const database = await nameQueries.get(signal);
     signal.throwIfAborted();
+    if (!database && !online.checked) throw new Error('中文名称库加载失败，PubChem 联网模式已关闭');
     const name = text.normalize('NFC')
         .replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
         .replace(/[‐‑‒–—―−]/g, '-').replace(/\s+/g, ' ').trim();
-    if (Object.hasOwn(names, name)) {
+    if (database && Object.hasOwn(database.names, name)) {
         const local = [];
-        for (const id of names[name]) {
-            for (const smiles of structures[id]) {
+        for (const id of database.names[name]) {
+            for (const smiles of database.structures[id]) {
                 if (!local.some(item => item.smiles === smiles)) local.push({ id, smiles });
             }
         }
@@ -374,9 +420,9 @@ async function resolveInput(text, signal) {
         if (!online.checked) throw new Error('名称库已收录该名称，暂无可用结构');
     }
     if (!online.checked) throw new Error('本地未找到匹配结构，PubChem 联网模式已关闭');
-    debugLog('查询 PubChem：' + text);
-    const matches = await lookup(text, signal);
-    if (!matches.length) throw new Error('PubChem 未找到匹配的名称或分子式');
+    debugLog('查询 PubChem：' + name);
+    const matches = await lookup(name, signal);
+    if (!matches.length) throw new Error('PubChem 未找到匹配的结构');
     return matches;
 }
 
