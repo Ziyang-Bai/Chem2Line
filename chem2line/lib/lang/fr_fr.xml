@@ -68,4 +68,33 @@
     <perspective_decrease>Diminuer la perspective</perspective_decrease>
     <overlay>Superposition</overlay>
     <overlay_force_field>Champ de force</overlay_force_field>
+    <display_options>Options d'affichage :</display_options>
+    <show_bond_angles>Afficher les angles de liaison</show_bond_angles>
+    <show_surface>Afficher la géométrie moléculaire</show_surface>
+    <ball_and_stick>Modèle boules et bâtonnets</ball_and_stick>
+    <space_filling>Modèle compact</space_filling>
+    <enable_pubchem_online>Activer la recherche PubChem en ligne</enable_pubchem_online>
+    <enable_pubchem_online_help>Interroger PubChem si la base locale ne donne aucun résultat</enable_pubchem_online_help>
+    <local_and_pubchem_not_found>Aucun résultat dans la base locale ou PubChem</local_and_pubchem_not_found>
+    <pubchem_online_disabled_hint>Aucun résultat local ; activez PubChem dans le menu Base de données</pubchem_online_disabled_hint>
+    <analysis_summary>Structure, composition et descripteurs de chimie médicinale</analysis_summary>
+    <property_name>Propriété</property_name>
+    <property_value>Valeur</property_value>
+    <copy_analysis>Copier l'analyse</copy_analysis>
+    <close>Fermer</close>
+    <canonical_smiles>SMILES canonique</canonical_smiles>
+    <exact_molecular_weight>Masse moléculaire exacte</exact_molecular_weight>
+    <logp>Coefficient de partage (LogP)</logp>
+    <tpsa>Surface polaire topologique (TPSA)</tpsa>
+    <molar_refractivity>Réfractivité molaire</molar_refractivity>
+    <num_atoms_with_hydrogens>Nombre total d'atomes avec hydrogène</num_atoms_with_hydrogens>
+    <num_heavy_atoms>Atomes lourds</num_heavy_atoms>
+    <num_heteroatoms>Hétéroatomes</num_heteroatoms>
+    <num_aromatic_rings>Cycles aromatiques</num_aromatic_rings>
+    <num_rotatable_bonds>Liaisons rotatives</num_rotatable_bonds>
+    <num_h_bond_donors>Donneurs de liaison hydrogène</num_h_bond_donors>
+    <num_h_bond_acceptors>Accepteurs de liaison hydrogène</num_h_bond_acceptors>
+    <fraction_csp3>Fraction C sp³</fraction_csp3>
+    <formal_charge>Charge formelle totale</formal_charge>
+    <num_stereocenters>Stéréocentres</num_stereocenters>
 </language>

@@ -6,7 +6,7 @@
 - lib.viewer3d: 3D 查看器
 - lib.version: 版本信息
 
-请使用 `from lib import ...` 导入所需功能。
+请使用 `from chem2line.lib import ...` 导入所需功能。
 """
 
 import warnings
@@ -18,15 +18,15 @@ warnings.warn(
 )
 
 # 向后兼容导出
-from lib.version import CORE_VERSION, VERSION
-from lib.database import load_smiles_database, get_smiles_options, get_database_info
-from lib.chemistry import (
+from chem2line.lib.version import CORE_VERSION, VERSION
+from chem2line.lib.database import load_smiles_database, get_smiles_options, get_database_info
+from chem2line.lib.chemistry import (
     formula_to_bondline,
     overlay_force_field,
     analyze_molecule,
     get_chemical_info,
 )
-from lib.viewer3d import MoleculeViewer
+from chem2line.lib.viewer3d import MoleculeViewer
 
 
 def core_version():

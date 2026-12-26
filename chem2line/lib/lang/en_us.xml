@@ -68,4 +68,33 @@
     <perspective_decrease>Decrease Perspective</perspective_decrease>
     <overlay>Overlay</overlay>
     <overlay_force_field>Force Field</overlay_force_field>
+    <display_options>Display options:</display_options>
+    <show_bond_angles>Show bond angles</show_bond_angles>
+    <show_surface>Show molecular geometry</show_surface>
+    <ball_and_stick>Ball and stick</ball_and_stick>
+    <space_filling>Space filling</space_filling>
+    <enable_pubchem_online>Enable PubChem online lookup</enable_pubchem_online>
+    <enable_pubchem_online_help>Access PubChem when the local database has no result</enable_pubchem_online_help>
+    <local_and_pubchem_not_found>No match in the local database or PubChem</local_and_pubchem_not_found>
+    <pubchem_online_disabled_hint>No local match; enable PubChem online lookup from the Database menu</pubchem_online_disabled_hint>
+    <analysis_summary>Structure, composition, and common medicinal chemistry descriptors</analysis_summary>
+    <property_name>Property</property_name>
+    <property_value>Value</property_value>
+    <copy_analysis>Copy analysis</copy_analysis>
+    <close>Close</close>
+    <canonical_smiles>Canonical SMILES</canonical_smiles>
+    <exact_molecular_weight>Exact molecular weight</exact_molecular_weight>
+    <logp>Partition coefficient (LogP)</logp>
+    <tpsa>Topological polar surface area (TPSA)</tpsa>
+    <molar_refractivity>Molar refractivity</molar_refractivity>
+    <num_atoms_with_hydrogens>Total atoms including hydrogen</num_atoms_with_hydrogens>
+    <num_heavy_atoms>Heavy atoms</num_heavy_atoms>
+    <num_heteroatoms>Heteroatoms</num_heteroatoms>
+    <num_aromatic_rings>Aromatic rings</num_aromatic_rings>
+    <num_rotatable_bonds>Rotatable bonds</num_rotatable_bonds>
+    <num_h_bond_donors>Hydrogen-bond donors</num_h_bond_donors>
+    <num_h_bond_acceptors>Hydrogen-bond acceptors</num_h_bond_acceptors>
+    <fraction_csp3>Fraction C sp³</fraction_csp3>
+    <formal_charge>Total formal charge</formal_charge>
+    <num_stereocenters>Stereocenters</num_stereocenters>
 </language>

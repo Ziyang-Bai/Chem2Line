@@ -18,7 +18,20 @@
 [![Build CTLGUI Executable](https://github.com/Ziyang-Bai/Chem2Line/actions/workflows/build.yml/badge.svg)](https://github.com/Ziyang-Bai/Chem2Line/actions/workflows/build.yml)
 [![Release CTLGUI](https://github.com/Ziyang-Bai/Chem2Line/actions/workflows/release.yml/badge.svg)](https://github.com/Ziyang-Bai/Chem2Line/actions/workflows/release.yml)
 
-**Chem2Line** 是一个用于将化学式或 SMILES 表示转换为键线式图像的工具。用户可以输入化学式或 SMILES，程序将生成相应的化学结构图像。程序支持更换数据库、显示数据库信息，以及保存生成的图像。
+**Chem2Line** 在浏览器里将 SMILES 转换为键线式 SVG。网页版可直接部署到静态站点；博客只需引入绘图库和 RDKit.js 的 JS、WASM 文件。
+
+## JavaScript 库与纯前端网页
+
+将 `chem2line/web/assets/` 的内容放在站点的 `/chem/` 目录。正文和动态插入的文章都可自动渲染：
+
+```html
+<script defer src="/chem/chem2line.js" data-auto-render></script>
+<p>乙醇 {{smiles:CCO}} 和苯 {{smiles:c1ccccc1}}</p>
+```
+
+也可以直接调用 `await Chem2Line.toSVG('CCO')`。网页和 JS 库支持分子性质与立体化学分析、官能团高亮、SMARTS 查询、相似度比较、格式转换、批量绘图和 3D 构象。
+
+## Python 桌面版
 
 **功能**
 
@@ -33,6 +46,8 @@
 - **调试工具**：运行时加上`--debug`参数即可开始调试。
 - **历史记录**: 我刚刚查了啥来着？
 - **力场优化**: 虽然位置不太对头。
+- **分子分析表格**：展示规范 SMILES、分子式、质量、LogP、TPSA、氢键、环与立体中心等描述符。
+- **显式联网查询**：默认只使用本地数据库；需要时在“数据库”菜单中启用 PubChem 联网查询。
 - **网页版本**: 噢噢噢噢！成功了！ http://c2l.efish.top
 
 ![alt text](image.png)
@@ -67,6 +82,10 @@ pip install rdkit
 点击菜单栏中的“数据库”>“更换数据库”，选择一个新的 XML 格式数据库。程序会自动加载数据库并显示加载进度。
 
 如果你希望能够快捷的调用常用的数据库，请将其放在`lib/db`目录下。默认数据库可通过`config.xml`或配置窗口进行更改。但必须在`lib/db`目录下。修改`config.xml`无此限制，但不推荐这么操作。
+
+PubChem 联网查询默认关闭。若本地数据库没有结果，可勾选“数据库”>“启用 PubChem 联网查询”；取消勾选后，程序不会因名称或分子式查询访问 PubChem。
+
+3D 查看器底部可直接切换球棍/比例模型、键角和几何构型显示，无需关闭窗口后返回主菜单修改。
 
 **2.1. 数据库格式**
 

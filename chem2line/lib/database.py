@@ -3,7 +3,7 @@
 import os
 import xml.etree.ElementTree as ET
 from typing import Dict, List, Optional
-
+import requests
 
 def load_smiles_database(file_path: str) -> Dict[str, List[str]]:
     """
@@ -46,18 +46,61 @@ def get_smiles_options(formula: str, smiles_dict: Dict[str, List[str]]) -> List[
 
     :param formula: 输入的化学式或 SMILES
     :param smiles_dict: 化学式→SMILES 映射字典
-    :return: 匹配的 SMILES 列表
+    :return: 匹配的 SMILES 列表，若未找到则返回空列表
     """
     matches = []
     for key, values in smiles_dict.items():
         if key == formula or formula in values:
             matches.extend(values)
 
-    if not matches:
-        # 没有在数据库中找到，将输入本身作为 SMILES 返回
-        matches.append(formula)
-
     return matches
+
+
+def query_pubchem_smiles(name: str) -> List[str]:
+    """
+    使用 PubChem PUG REST API 查询化学名称对应的 SMILES。
+
+    :param name: 化学名称 (例如 'Aspirin', '苯')
+    :return: 去重后的异构或连接性 SMILES 列表
+    """
+    import urllib.parse
+
+    encoded_name = urllib.parse.quote(name, safe="")
+    properties = "IsomericSMILES,SMILES,ConnectivitySMILES"
+    url = (
+        "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/"
+        f"{encoded_name}/property/{properties}/JSON"
+    )
+
+    headers = {"User-Agent": "Chem2Line/1.0 (+https://github.com/Ziyang-Bai/Chem2Line)"}
+    try:
+        resp = requests.get(url, headers=headers, timeout=5)
+        if resp.status_code == 200:
+            data = resp.json()
+            props = data.get("PropertyTable", {}).get("Properties", [])
+            matches = []
+            seen = set()
+            for prop in props:
+                smiles = next(
+                    (
+                        prop.get(key)
+                        for key in (
+                            "IsomericSMILES",
+                            "SMILES",
+                            "ConnectivitySMILES",
+                            "CanonicalSMILES",
+                        )
+                        if prop.get(key)
+                    ),
+                    None,
+                )
+                if smiles and smiles not in seen:
+                    seen.add(smiles)
+                    matches.append(smiles)
+            return matches
+    except Exception as e:
+        print(f"PubChem 查询异常: {e}")
+    return []
 
 
 def get_database_info(file_path: str) -> dict:

@@ -5,7 +5,7 @@
 """
 
 import tkinter as tk
-from lib.viewer3d import MoleculeViewer
+from chem2line.lib.viewer3d import MoleculeViewer
 
 
 def main():

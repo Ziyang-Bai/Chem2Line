@@ -62,4 +62,33 @@
     <perspective_decrease>Perspektive verringern</perspective_decrease>
     <overlay>Überlagerung</overlay>
     <overlay_force_field>Kraftfeld</overlay_force_field>
+    <display_options>Anzeigeoptionen:</display_options>
+    <show_bond_angles>Bindungswinkel anzeigen</show_bond_angles>
+    <show_surface>Molekülgeometrie anzeigen</show_surface>
+    <ball_and_stick>Kugel-Stab-Modell</ball_and_stick>
+    <space_filling>Kalottenmodell</space_filling>
+    <enable_pubchem_online>PubChem-Onlinesuche aktivieren</enable_pubchem_online>
+    <enable_pubchem_online_help>PubChem aufrufen, wenn die lokale Datenbank kein Ergebnis liefert</enable_pubchem_online_help>
+    <local_and_pubchem_not_found>Kein Treffer in lokaler Datenbank oder PubChem</local_and_pubchem_not_found>
+    <pubchem_online_disabled_hint>Kein lokaler Treffer; PubChem im Datenbankmenü aktivieren</pubchem_online_disabled_hint>
+    <analysis_summary>Struktur, Zusammensetzung und medizinisch-chemische Deskriptoren</analysis_summary>
+    <property_name>Eigenschaft</property_name>
+    <property_value>Wert</property_value>
+    <copy_analysis>Analyse kopieren</copy_analysis>
+    <close>Schließen</close>
+    <canonical_smiles>Kanonisches SMILES</canonical_smiles>
+    <exact_molecular_weight>Exakte Molekülmasse</exact_molecular_weight>
+    <logp>Verteilungskoeffizient (LogP)</logp>
+    <tpsa>Topologische polare Oberfläche (TPSA)</tpsa>
+    <molar_refractivity>Molare Refraktivität</molar_refractivity>
+    <num_atoms_with_hydrogens>Gesamtzahl Atome einschließlich Wasserstoff</num_atoms_with_hydrogens>
+    <num_heavy_atoms>Schwere Atome</num_heavy_atoms>
+    <num_heteroatoms>Heteroatome</num_heteroatoms>
+    <num_aromatic_rings>Aromatische Ringe</num_aromatic_rings>
+    <num_rotatable_bonds>Drehbare Bindungen</num_rotatable_bonds>
+    <num_h_bond_donors>Wasserstoffbrücken-Donoren</num_h_bond_donors>
+    <num_h_bond_acceptors>Wasserstoffbrücken-Akzeptoren</num_h_bond_acceptors>
+    <fraction_csp3>Anteil C sp³</fraction_csp3>
+    <formal_charge>Gesamte formale Ladung</formal_charge>
+    <num_stereocenters>Stereozentren</num_stereocenters>
 </language>

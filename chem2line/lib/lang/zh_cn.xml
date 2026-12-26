@@ -68,4 +68,33 @@
     <perspective_decrease>透视-</perspective_decrease>
     <overlay>叠加显示</overlay>
     <overlay_force_field>力场</overlay_force_field>
+    <display_options>显示选项：</display_options>
+    <show_bond_angles>显示键角</show_bond_angles>
+    <show_surface>显示几何构型</show_surface>
+    <ball_and_stick>球棍模型</ball_and_stick>
+    <space_filling>比例模型</space_filling>
+    <enable_pubchem_online>启用 PubChem 联网查询</enable_pubchem_online>
+    <enable_pubchem_online_help>本地数据库无结果时访问 PubChem</enable_pubchem_online_help>
+    <local_and_pubchem_not_found>本地数据库和 PubChem 均无匹配结果</local_and_pubchem_not_found>
+    <pubchem_online_disabled_hint>本地数据库无匹配结果；可在“数据库”菜单中启用 PubChem 联网查询</pubchem_online_disabled_hint>
+    <analysis_summary>结构、组成与常用药物化学描述符</analysis_summary>
+    <property_name>属性</property_name>
+    <property_value>数值</property_value>
+    <copy_analysis>复制分析结果</copy_analysis>
+    <close>关闭</close>
+    <canonical_smiles>规范 SMILES</canonical_smiles>
+    <exact_molecular_weight>精确分子量</exact_molecular_weight>
+    <logp>脂水分配系数 (LogP)</logp>
+    <tpsa>拓扑极性表面积 (TPSA)</tpsa>
+    <molar_refractivity>摩尔折射率</molar_refractivity>
+    <num_atoms_with_hydrogens>含氢原子总数</num_atoms_with_hydrogens>
+    <num_heavy_atoms>重原子数</num_heavy_atoms>
+    <num_heteroatoms>杂原子数</num_heteroatoms>
+    <num_aromatic_rings>芳香环数</num_aromatic_rings>
+    <num_rotatable_bonds>可旋转键数</num_rotatable_bonds>
+    <num_h_bond_donors>氢键供体数</num_h_bond_donors>
+    <num_h_bond_acceptors>氢键受体数</num_h_bond_acceptors>
+    <fraction_csp3>C 原子 sp³ 比例</fraction_csp3>
+    <formal_charge>总形式电荷</formal_charge>
+    <num_stereocenters>立体中心数</num_stereocenters>
 </language>

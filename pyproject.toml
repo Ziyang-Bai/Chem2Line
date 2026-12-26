@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chem2line"
+version = "1.0.0"
+description = "Convert chemical formulas or SMILES to bond-line structures."
+readme = "README.md"
+authors = [
+    { name = "Ziyang-Bai" }
+]
+requires-python = ">=3.8"
+dependencies = [
+    "rdkit",
+    "Pillow",
+    "requests",
+    "wxPython>=4.2.0"
+]
+
+[project.scripts]
+chem2line-gui = "chem2line.ctlgui:main"
+
+[tool.setuptools]
+packages = ["chem2line"]
